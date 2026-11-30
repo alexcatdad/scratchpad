@@ -115,7 +115,7 @@ with the owner's local `gh` and Git. It runs unattended once started. Pass
 reltool flags after `--`.
 
 The `check` task (the full local gate: lint, build and tests with coverage
-floors for npm, Go and Swift) runs as a required step in a clean checkout.
+floors for bun, Go and Swift) runs as a required step in a clean checkout.
 
 ## Recovery
 
@@ -156,9 +156,9 @@ separate outcomes; record each one.
 2. **TypeScript client package.** `scratchpad-api-client-X.Y.Z.tgz` was attached
    to v0.3.0 and is no longer published. The tap updater now ignores assets that
    no formula slot uses, so it could be added to the matrix. It is not a
-   straightforward step yet: the build needs Node 24, `npm ci`, a package version
+   straightforward step yet: the build needs Node 24, `bun install --frozen-lockfile`, a package version
    set per release (`packages/clients/typescript/package.json` is a fixed `0.3.0`
-   and the old workflow required it to equal the tag), and `npm pack`, and a
+   and the old workflow required it to equal the tag), and `bun pm pack`, and a
    target must own an architecture-neutral file. Decide the owning target (the
    only current one is `darwin-arm64`) and whether the coordinator may require
    Node, or use a separate release app or npm publication. The Go client module is consumed by Go

@@ -35,8 +35,8 @@ into a single column. Keep Starlight's native mobile navigation.
 From the repository root:
 
 ```sh
-npm ci
-npm run dev --workspace @scratchpad/docs -- --host 127.0.0.1 --port 4321
+bun install --frozen-lockfile
+bun run --filter @scratchpad/docs dev -- --host 127.0.0.1 --port 4321
 ```
 
 Open `http://127.0.0.1:4321/scratchpad/` and an inner guide, such as
@@ -45,9 +45,9 @@ Open `http://127.0.0.1:4321/scratchpad/` and an inner guide, such as
 ## Verification
 
 ```sh
-npm run check --workspace @scratchpad/docs
-npm run build --workspace @scratchpad/docs
-npm run lint
+bun run --filter @scratchpad/docs check
+bun run --filter @scratchpad/docs build
+bun run lint
 ```
 
 Use the in-app browser for desktop and mobile review. Check homepage actions,

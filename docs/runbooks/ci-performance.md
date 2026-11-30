@@ -70,14 +70,14 @@ It also checks invalid shard rejection and test failure propagation.
 Use the pinned Node version through fnm. From the repository root:
 
 ```sh
-fnm exec --using "$(cat .node-version)" npm ci
-fnm exec --using "$(cat .node-version)" npm run lint
+fnm exec --using "$(cat .node-version)" bun install --frozen-lockfile
+fnm exec --using "$(cat .node-version)" bun run lint
 fnm exec --using "$(cat .node-version)" node --test scripts/backend-shard.test.mjs
 actionlint
-fnm exec --using "$(cat .node-version)" npx playwright test --list
-fnm exec --using "$(cat .node-version)" npx playwright test --project=retained --list
-fnm exec --using "$(cat .node-version)" npx playwright test --project=go-native --list
-fnm exec --using "$(cat .node-version)" npx playwright test --project=go-container --list
+fnm exec --using "$(cat .node-version)" bunx playwright test --list
+fnm exec --using "$(cat .node-version)" bunx playwright test --project=retained --list
+fnm exec --using "$(cat .node-version)" bunx playwright test --project=go-native --list
+fnm exec --using "$(cat .node-version)" bunx playwright test --project=go-container --list
 ```
 
 Compare file and test-title inventories before and after the split. Preserve

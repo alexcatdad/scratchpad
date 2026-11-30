@@ -2,7 +2,7 @@
 
 The application server uses Go, SQLite or PostgreSQL, WebAuthn and the system `ssh-keygen` verifier. The binary embeds the React dashboard as static files; Node 24 is needed only to build and test. Run commands from the repository root unless stated otherwise.
 
-1. Install the pinned workspace dependencies with `npm ci`.
+1. Install the pinned workspace dependencies with `bun install --frozen-lockfile`.
 2. Set `SCRATCHPAD_DATABASE_PATH` to persistent storage and `SCRATCHPAD_PUBLIC_URL` to the browser origin. HTTP is allowed only on localhost; remote deployments require HTTPS.
 3. Run the documented root development command. Generate an initial owner token using the administrative setup command, open the dashboard, and enroll a passkey. Setup tokens expire after 15 minutes and are replaced when the administrator generates another.
 4. Run the workspace typecheck, lint, and server tests before committing server changes. Tests use isolated temporary databases; never point tests at a live owner's database.

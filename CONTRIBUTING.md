@@ -6,8 +6,8 @@ invariants, layout and checks, for people and agents alike.
 ## Setup
 
 ```sh
-brew install go go-task node@24
-npm ci
+brew install go go-task node@24 oven-sh/bun/bun
+bun install --frozen-lockfile
 task check
 ```
 

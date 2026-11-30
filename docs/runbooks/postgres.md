@@ -75,7 +75,7 @@ After `pg_isready` succeeds:
 
 ```sh
 TEST_POSTGRES_URL=postgresql://postgres:scratchpad-test-only@127.0.0.1:55432/scratchpad_test \
-TEST_POSTGRES_CONTAINER=scratchpad-postgres-test npm run test -w @scratchpad/web
+TEST_POSTGRES_CONTAINER=scratchpad-postgres-test bun run --filter @scratchpad/web test
 ```
 
 This covers native full-text search, restart-persistent capture/auth/retry state, concurrent retries and stale edits, failed transaction rollback, refused unrelated/incomplete schemas, complete SQLite → PostgreSQL → SQLite knowledge portability and full `pg_dump`/`pg_restore` recovery including provider configuration and queued jobs.
@@ -83,10 +83,10 @@ This covers native full-text search, restart-persistent capture/auth/retry state
 Build the production application and run the actual browser/stdio MCP workflow against another empty disposable database:
 
 ```sh
-npm run build -w @scratchpad/web
+bun run --filter @scratchpad/web build
 docker exec scratchpad-postgres-test createdb -U postgres scratchpad_browser_test
 SCRATCHPAD_E2E_DATABASE_URL=postgresql://postgres:scratchpad-test-only@127.0.0.1:55432/scratchpad_browser_test \
-  npx playwright test tests/workflow.spec.ts
+  bunx playwright test tests/workflow.spec.ts
 ```
 
 That workflow verifies owner passkey enrollment, capture/retrieval/curation, SSH enrollment, real Go stdio MCP and restart persistence. It also exercises the five optional AI tools against a clearly synthetic OpenAI-compatible provider with default checkout scope, explicit cross-project consent, source citations and private document generation. PostgreSQL mode uses process restart; SQLite Docker mode additionally exercises volume snapshot restore.

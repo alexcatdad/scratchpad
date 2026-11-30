@@ -20,7 +20,7 @@ func retainedTypeScriptAPI(t *testing.T, databaseURL string, readyStatus int) st
 	t.Helper()
 	version, err := exec.Command("node", "--version").Output()
 	if err != nil || !strings.HasPrefix(string(version), "v24.") {
-		t.Fatal("the retained API restore fixture requires project Node 24 and npm ci")
+		t.Fatal("the retained API restore fixture requires project Node 24 and bun install")
 	}
 	root, err := filepath.Abs("..")
 	if err != nil {
@@ -29,7 +29,7 @@ func retainedTypeScriptAPI(t *testing.T, databaseURL string, readyStatus int) st
 	apiURL := historicalAPIURL(t)
 	loader := filepath.Join(root, "node_modules", "tsx", "dist", "cli.mjs")
 	if _, err = os.Stat(loader); err != nil {
-		t.Fatal("npm ci is required for retained TypeScript rollback verification")
+		t.Fatal("bun install is required for retained TypeScript rollback verification")
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

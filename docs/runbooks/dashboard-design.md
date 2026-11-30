@@ -20,10 +20,10 @@ presentation default, independent of the system appearance setting.
 Use the Node version in `.node-version` from the repository root:
 
 ```sh
-npm run lint
-npm run typecheck -w @scratchpad/web
-npm run build -w @scratchpad/web
-npm run test:e2e -- tests/workflow.spec.ts
+bun run lint
+bun run --filter @scratchpad/web typecheck
+bun run --filter @scratchpad/web build
+bun run test:e2e -- tests/workflow.spec.ts
 ```
 
 For visual work, use a disposable loopback-only fixture with synthetic records,

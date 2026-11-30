@@ -37,7 +37,7 @@ on the server only; the MCP does not use GitHub OAuth tokens or PATs.
 
 ## Establish the owner
 
-For a fresh instance, generate the usual setup token with `npm run admin -- setup`
+For a fresh instance, generate the usual setup token with `bun run admin -- setup`
 (or the container equivalent in the server runbook). Supply the single-use token
 and choose GitHub on the setup page. Confirm the intended GitHub account before
 authorizing. For an initialized instance, sign into the existing owner dashboard
@@ -77,7 +77,7 @@ explicit unblock restores eligibility.
 Before replacement, perform fresh authentication with an existing credential.
 Before unlinking, authenticate with an independent local credential. The freshness
 window is five minutes from proof, not renewal. Add a passkey first if needed.
-Use `npm run admin -- recover` if all access is lost. Authorized recovery can
+Use `bun run admin -- recover` if all access is lost. Authorized recovery can
 establish independent passkey access or replace the GitHub account. Unlinking and
 replacement preserve knowledge/local credentials and invalidate GitHub-derived
 access. They never convert synchronized credentials into independent keys.
@@ -97,9 +97,9 @@ to the owner's live instance.
 Run docs validation from the repository with its pinned Node runtime:
 
 ```sh
-npm run check -w @scratchpad/docs
-npm run build -w @scratchpad/docs
-npm run lint
+bun run --filter @scratchpad/docs check
+bun run --filter @scratchpad/docs build
+bun run lint
 ```
 
 Inspect the generated agent Markdown and links. Static build and synthetic

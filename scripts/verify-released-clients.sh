@@ -8,7 +8,7 @@ trap 'rm -rf "$work"' EXIT
 gh release download "$RELEASE_TAG" --repo alexcatdad/scratchpad --dir "$work/assets"
 (cd "$work/assets" && shasum -a 256 --check checksums.txt)
 mkdir "$work/typescript" "$work/go"
-npm install --prefix "$work/typescript" --ignore-scripts --no-audit --no-fund \
+bun add --cwd "$work/typescript" --ignore-scripts \
   "$work/assets/scratchpad-api-client-${RELEASE_TAG#v}.tgz"
 export SCRATCHPAD_SDK_TS_MODULE="$work/typescript/node_modules/@scratchpad/api-client/dist/index.js"
 (
@@ -22,4 +22,4 @@ sed 's/^package scratchpad$/package consumer_test\n\nimport . "github.com\/alexc
   "$root/packages/clients/go/client_test.go" > "$work/go/client_test.go"
 export SCRATCHPAD_SDK_GO_DIRECTORY="$work/go"
 cd "$root"
-npm run sdk:test
+bun run sdk:test

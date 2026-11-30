@@ -89,23 +89,23 @@ After linking, your laptop and VMs can use synchronized published SSH authentica
 
 ## Develop from source
 
-Use Node.js **24.21.0** from `.node-version`, npm, Git, OpenSSH `ssh-keygen` and Go **1.27.3**. The source backend and MCP are Go; the React dashboard is built to static files that the Go server embeds, so Node is needed to build and test, not to run. Docker Compose is an alternative for running the server.
+Use Node.js **24.21.0** from `.node-version`, bun **1.4.5**, Git, OpenSSH `ssh-keygen` and Go **1.27.3**. The source backend and MCP are Go; the React dashboard is built to static files that the Go server embeds, so Node is needed to build and test, not to run. Docker Compose is an alternative for running the server.
 
 Clone [the repository](https://github.com/alexcatdad/scratchpad) and run these commands from its root:
 
 ```sh
-npm ci
+bun install --frozen-lockfile
 export SCRATCHPAD_PUBLIC_URL=http://localhost:3000
 export SCRATCHPAD_DATABASE_PATH="$PWD/data/scratchpad.sqlite"
-npm run dev
+bun run dev
 ```
 
-`npm run dev` builds the dashboard, builds the Go server with it embedded and starts that one process on loopback port 3000. Open [localhost:3000](http://localhost:3000). Keep the terminal running. In a second terminal at the repository root, set the same configuration and generate the owner setup token:
+`bun run dev` builds the dashboard, builds the Go server with it embedded and starts that one process on loopback port 3000. Open [localhost:3000](http://localhost:3000). Keep the terminal running. In a second terminal at the repository root, set the same configuration and generate the owner setup token:
 
 ```sh
 export SCRATCHPAD_PUBLIC_URL=http://localhost:3000
 export SCRATCHPAD_DATABASE_PATH="$PWD/data/scratchpad.sqlite"
-npm run admin -- setup
+bun run admin -- setup
 ```
 
 Enter the token in the dashboard and register your first passkey. Tokens expire after 15 minutes; generating another replaces the previous token. Setup closes after owner enrollment.
@@ -126,7 +126,7 @@ The image contains only the Go server, which serves the API and the dashboard; a
 A server administrator can authorize replacement-passkey registration:
 
 ```sh
-npm run admin -- recover
+bun run admin -- recover
 ```
 
 For Docker:
@@ -155,20 +155,20 @@ installation.
 From the repository root:
 
 ```sh
-npm run lint
-npm run typecheck
-npm test
-npm run build
+bun run lint
+bun run typecheck
+bun run test
+bun run build
 ```
 
-Also run `npm run test:backend`, `go -C backend vet ./...`, `go -C mcp test -race ./...` and `go -C mcp vet ./...`. Existing installations must follow the [Go migration procedure](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/go-backend-migrations.md) before switching images; schema-1 rollback requires its matching pre-upgrade snapshot and retained key.
+Also run `bun run test:backend`, `go -C backend vet ./...`, `go -C mcp test -race ./...` and `go -C mcp vet ./...`. Existing installations must follow the [Go migration procedure](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/go-backend-migrations.md) before switching images; schema-1 rollback requires its matching pre-upgrade snapshot and retained key.
 
 ## Work on the docs
 
 ```sh
-npm run docs:dev
-npm run check --workspace @scratchpad/docs
-npm run build --workspace @scratchpad/docs
+bun run docs:dev
+bun run --filter @scratchpad/docs check
+bun run --filter @scratchpad/docs build
 ```
 
 Open the address printed by Astro with the `/scratchpad/` base path. Static output is `apps/docs/dist`. GitHub Pages hosts this public site, not the application or your records. A successful local build does not establish a successful Pages deployment.

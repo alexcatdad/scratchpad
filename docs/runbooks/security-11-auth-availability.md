@@ -22,9 +22,9 @@ Use Node from `.node-version`, the exact Go patch in `mcp/go.mod`, and synthetic
 test data only.
 
 1. Run focused WebAuthn, MCP abuse and GitHub access tests with
-   `npm run test -w @scratchpad/web -- src/server/webauthn.test.ts src/server/auth-abuse.test.ts src/server/github-access.test.ts`.
-2. Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`.
-3. Run `npm run test:e2e -- tests/workflow.spec.ts tests/github-workflow.spec.ts`
+   `bun run --filter @scratchpad/web test -- src/server/webauthn.test.ts src/server/auth-abuse.test.ts src/server/github-access.test.ts`.
+2. Run `bun run typecheck`, `bun run lint`, `bun run test` and `bun run build`.
+3. Run `bun run test:e2e -- tests/workflow.spec.ts tests/github-workflow.spec.ts`
    to exercise real browser enrollment, recovery, MCP proof and GitHub access.
 4. Check canonical GitHub Actions at the current PR head. Local success does not
    establish PostgreSQL, container or deployed acceptance.

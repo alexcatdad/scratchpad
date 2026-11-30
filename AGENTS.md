@@ -49,7 +49,7 @@ current authority.
 
 ## Build & verify
 
-- `task check` — the full local gate: npm lint, typecheck and tests; gofmt,
+- `task check` — the full local gate: bun lint, typecheck and tests; gofmt,
   vet and golangci-lint (`.golangci.yml`, pinned in `tools/lint`) for every Go
   module; race tests with coverage floors for `backend/` and `mcp/`;
   `swift format lint --strict`, a warnings-as-errors Swift build and Swift tests
@@ -58,25 +58,25 @@ current authority.
   never below 60%). Raise them when coverage rises; never lower them to pass.
 - `task lint`, `task build`, `task test`, `task security` — the parts of
   `task check`. `task security` runs `govulncheck` per Go module and
-  `npm audit --omit=dev --audit-level=high`. `SKIP_SWIFT=1` skips Swift on
+  `bun audit --omit=dev --audit-level=high`. `SKIP_SWIFT=1` skips Swift on
   Linux hosts.
 - The only server-side check is `homelab/build`: a git-hook build on the
   homelab that runs `nix flake check` and `nix build .#default`, then deploys
   `main`. The flake `checks` (`nix/checks.nix`) mirror the Linux parts of
-  `task lint` and `task test`: npm lint, typecheck and tests; gofmt, vet and
+  `task lint` and `task test`: bun lint, typecheck and tests; gofmt, vet and
   golangci-lint for every Go module; race tests with the `Taskfile.yml`
   coverage floor for `mcp/`, and race tests for `packages/clients/go`. The
   backend suite (~300 serial integration tests, ~13 min) is too heavy for the
   shared builder, so the gate only compiles its tests. The build has no
-  network, so dependencies come from Nix (`vendorHash`, and `npmDepsHash` in
-  `nix/dashboard.nix`); update those hashes when `go.sum` or
-  `package-lock.json` changes. `nix build .#default` builds the dashboard and
+  network, so dependencies come from Nix (`vendorHash`, and `outputHash` in
+  `nix/node-modules.nix`); update those hashes when `go.sum` or `bun.lock`
+  changes. `nix build .#default` builds the dashboard and
   embeds it in the server. The backend suite,
   Swift and `task security` stay local-only, so still run `task check` before
   every push and `task release:check` before releasing.
-- PostgreSQL, pgvector, browser (`npm run test:e2e`) and container acceptance need
+- PostgreSQL, pgvector, browser (`bun run test:e2e`) and container acceptance need
   extra services; see `docs/runbooks/development.md`.
-- Toolchain: Go 1.27.3, Swift 6 on Xcode for macOS 26, Task, Node 24 + npm.
+- Toolchain: Go 1.27.3, Swift 6 on Xcode for macOS 26, Task, Node 24 + bun 1.4.5.
 - Multi-command project activities need a runbook under `docs/runbooks/`.
 
 ## Release
@@ -113,7 +113,7 @@ Decisions, constraints and project state live in Scratchpad (project
 record meaningful decisions there.
 
 Migration pending: `decisions.jsonl` (checked by `scripts/check-decisions.mjs`
-in `npm run lint`) still holds the historical decision log. Until it is imported
+in `bun run lint`) still holds the historical decision log. Until it is imported
 into Scratchpad and deleted, preserve its entries and do not add new ones. If the
 Scratchpad service is unreachable, state the decision in the pull request
 description and record it once the service is back.

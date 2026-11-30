@@ -43,19 +43,19 @@ credentials or databases for tests. PostgreSQL fixtures create/drop only their
 own random databases; container fixtures must remove owned containers/volumes.
 
 ```sh
-npm ci
-npm run lint
-npm run typecheck
-npm test
-npm run build
-npm run sdk:check
-npm run sdk:build
-npm run sdk:test
+bun install --frozen-lockfile
+bun run lint
+bun run typecheck
+bun run test
+bun run build
+bun run sdk:check
+bun run sdk:build
+bun run sdk:test
 go -C backend vet ./...
-npm run test:backend
+bun run test:backend
 go -C mcp vet ./...
 go -C mcp test -race ./...
-npx playwright test --project=go-native
+bunx playwright test --project=go-native
 ```
 
 Supply `TEST_POSTGRES_URL` only for a disposable administrator database with

@@ -13,8 +13,8 @@ missing Content-Length, split multibyte sequences, the exact byte boundary, and
 real gzip HTTP responses. The independent Go patch prerequisite resolves the
 previous toolchain's canonical vulnerability-check failures.
 
-1. Run `npm run test -w @scratchpad/web -- src/server/ai.test.ts`.
-2. Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`.
+1. Run `bun run --filter @scratchpad/web test -- src/server/ai.test.ts`.
+2. Run `bun run typecheck`, `bun run lint`, `bun run test` and `bun run build`.
 3. Check canonical GitHub Actions at the PR's current head. Local tests confirm
    core storage remains ready after optional provider failure; they do not
    establish deployed acceptance.

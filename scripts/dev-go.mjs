@@ -53,7 +53,7 @@ try {
   // the server proxies a running `vite dev` instead, so the build is skipped.
   let code = process.env.SCRATCHPAD_DASHBOARD_URL
     ? 0
-    : await run("npm", ["run", "build", "-w", "@scratchpad/web"]);
+    : await run("bun", ["run", "--filter", "@scratchpad/web", "build"]);
   if (code === 0 && !stopping)
     code = await run("go", [
       "-C",

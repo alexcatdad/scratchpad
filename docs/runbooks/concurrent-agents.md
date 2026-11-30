@@ -7,8 +7,8 @@ Issue [#36](https://github.com/alexcatdad/scratchpad/issues/36) requires a measu
 Use the repository's Node version and pinned dependencies. Build the current web application, then run:
 
 ```sh
-npm run build -w @scratchpad/web
-npm run test:baseline
+bun run --filter @scratchpad/web build
+bun run test:baseline
 ```
 
 The Playwright workflow enrolls a synthetic owner passkey, proves possession of a disposable SSH key, and creates a temporary Git checkout and database. It starts three MCP processes, seeds 20 findings and runs two rounds per agent. Each round captures a unique finding, repeats the exact capture, fetches its details, searches for it and retrieves project context. Independent agents run concurrently; each agent performs its own operations sequentially. Mirroring is disabled.
@@ -24,9 +24,9 @@ For PostgreSQL, set `SCRATCHPAD_E2E_DATABASE_URL` to a disposable test administr
 Use a fresh disposable database for each measurement. Increase history and concurrency independently, repeating each configuration to assess noise:
 
 ```sh
-SCRATCHPAD_BASELINE_AGENTS=1 SCRATCHPAD_BASELINE_ROUNDS=20 SCRATCHPAD_BASELINE_RECORDS=1000 npm run test:baseline
-SCRATCHPAD_BASELINE_AGENTS=4 SCRATCHPAD_BASELINE_ROUNDS=20 SCRATCHPAD_BASELINE_RECORDS=1000 npm run test:baseline
-SCRATCHPAD_BASELINE_AGENTS=8 SCRATCHPAD_BASELINE_ROUNDS=20 SCRATCHPAD_BASELINE_RECORDS=1000 npm run test:baseline
+SCRATCHPAD_BASELINE_AGENTS=1 SCRATCHPAD_BASELINE_ROUNDS=20 SCRATCHPAD_BASELINE_RECORDS=1000 bun run test:baseline
+SCRATCHPAD_BASELINE_AGENTS=4 SCRATCHPAD_BASELINE_ROUNDS=20 SCRATCHPAD_BASELINE_RECORDS=1000 bun run test:baseline
+SCRATCHPAD_BASELINE_AGENTS=8 SCRATCHPAD_BASELINE_ROUNDS=20 SCRATCHPAD_BASELINE_RECORDS=1000 bun run test:baseline
 ```
 
 Copy each report to an ignored results directory before the next Playwright run, which can clean its previous output. Keep the same machine, runtime, database engine, history size, agent count, round count and MCP binary when comparing backends. The source revision is recorded by the test; local uncommitted application changes must be recorded separately when interpreting a report. The backend label is supplied by the operator, not detected proof of which implementation is serving requests.

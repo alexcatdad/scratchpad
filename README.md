@@ -83,7 +83,7 @@ That is the released v0.3.0 command, which retains its historical TypeScript
 implementation. An image built from current source contains only the Go binary:
 run `docker exec scratchpad scratchpad-server setup` (or `recover`,
 `backup /data/<file>`, `migrate`) instead. In a source checkout,
-`npm run admin -- <command>` runs the same Go CLI. Before upgrading existing
+`bun run admin -- <command>` runs the same Go CLI. Before upgrading existing
 volumes, follow the [Go migration and rollback procedure](docs/runbooks/go-backend-migrations.md).
 
 Open `http://localhost:3000`, enter the single-use setup token, and register a passkey. The named `scratchpad-data` volume stores the database. Additional passkeys and independent SSH public keys are enrolled in **Settings**. Never send a private key to the server.
@@ -101,23 +101,23 @@ For a source checkout, the repository's `docker compose up --build -d` builds th
 
 ## Develop
 
-Use the Node 24 version in `.node-version`, npm, Go 1.27.3, Git and OpenSSH.
+Use the Node 24 version in `.node-version`, bun 1.4.5, Go 1.27.3, Git and OpenSSH.
 
 ```sh
-npm ci
+bun install --frozen-lockfile
 export SCRATCHPAD_PUBLIC_URL=http://localhost:3000
 export SCRATCHPAD_DATABASE_PATH="$PWD/data/scratchpad.sqlite"
-npm run dev
+bun run dev
 ```
 
-Development builds the dashboard to static files, builds the Go server with them embedded and starts that one binary on loopback port 3000. For hot reloading, run `npm run dev -w @scratchpad/web` (Vite on `127.0.0.1:4000`) and start the server with `SCRATCHPAD_DASHBOARD_URL=http://127.0.0.1:4000 npm run dev`; that variable is development-only. Keep private runtime state outside served workspaces.
+Development builds the dashboard to static files, builds the Go server with them embedded and starts that one binary on loopback port 3000. For hot reloading, run `bun run --filter @scratchpad/web dev` (Vite on `127.0.0.1:4000`) and start the server with `SCRATCHPAD_DASHBOARD_URL=http://127.0.0.1:4000 bun run dev`; that variable is development-only. Keep private runtime state outside served workspaces.
 
 In another terminal, use the same absolute database path and public URL for the server and administrator command (see `.env.example`):
 
 ```sh
 export SCRATCHPAD_PUBLIC_URL=http://localhost:3000
 export SCRATCHPAD_DATABASE_PATH="$PWD/data/scratchpad.sqlite"
-npm run admin -- setup
+bun run admin -- setup
 ```
 
 Build the CLI and capture service:
@@ -145,15 +145,15 @@ See the [remaining-product acceptance ledger](docs/post-mvp-readiness.md) for th
 ## Quality gates
 
 ```sh
-npm run lint
-npm run build
-npm run typecheck
-npm test
-npx playwright install chromium
-npm run test:e2e
+bun run lint
+bun run build
+bun run typecheck
+bun run test
+bunx playwright install chromium
+bun run test:e2e
 ```
 
-Run `npm run test:backend` and `go -C backend vet ./...` for the Go API. From `mcp/`, also run `go vet ./...` and `go test -race ./...`. The browser integration test uses disposable SQLite storage and a virtual passkey, then drives the real Go tools through capture and server restart. No production authentication bypass is provided.
+Run `bun run test:backend` and `go -C backend vet ./...` for the Go API. From `mcp/`, also run `go vet ./...` and `go test -race ./...`. The browser integration test uses disposable SQLite storage and a virtual passkey, then drives the real Go tools through capture and server restart. No production authentication bypass is provided.
 
 `task check` runs the full local gate. GitHub Pages hosts only the public static documentation, never the private application or its records.
 

@@ -17,7 +17,7 @@ func TestGeneratedClientsCallAuthenticatedGoBackend(t *testing.T) {
 		t.Run(engine, func(t *testing.T) {
 			version, err := exec.Command("node", "--version").Output()
 			if err != nil || !strings.HasPrefix(string(version), "v24.") {
-				t.Fatal("generated SDK integration requires project Node 24 and npm ci")
+				t.Fatal("generated SDK integration requires project Node 24 and bun install")
 			}
 			path, databaseURL, local := githubHistoricalBrowser(t, engine)
 			private, key := githubSyntheticKey(t)

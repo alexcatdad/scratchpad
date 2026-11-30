@@ -21,6 +21,6 @@ See the [profile runbook](https://github.com/alexcatdad/scratchpad/blob/main/doc
 
 TypeScript and Go clients cover the documented HTTP API, including authentication, project resolution, capture, retrieval, optional AI and public profile operations. Configure your instance origin and authenticate using its existing credential flow. Version checks and project permissions still apply on the server.
 
-The clients are generated from [OpenAPI](https://github.com/alexcatdad/scratchpad/blob/main/docs/openapi.json) into `packages/clients/`. Follow the [API client runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/api-clients.md) for installation and examples. Regenerate with `npm run sdk:generate`; `npm run sdk:check` verifies freshness and compilation, and `npm run sdk:test` exercises actual authenticated requests.
+The clients are generated from [OpenAPI](https://github.com/alexcatdad/scratchpad/blob/main/docs/openapi.json) into `packages/clients/`. Follow the [API client runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/api-clients.md) for installation and examples. Regenerate with `bun run sdk:generate`; `bun run sdk:check` verifies freshness and compilation, and `bun run sdk:test` exercises actual authenticated requests.
 
 v0.3.0 attached a compiled `scratchpad-api-client-0.3.0.tgz`. Current releases publish only the macOS app, so use the clients from a source checkout.

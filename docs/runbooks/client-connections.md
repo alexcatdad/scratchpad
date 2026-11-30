@@ -42,10 +42,10 @@ Capture the installed client's actual UI using the authorized computer-use tools
 ## Documentation checks
 
 ```sh
-npm exec -- prettier --check apps/docs/src/content/docs/guides/agents.md apps/docs/src/content/docs/guides/codex.md apps/docs/src/content/docs/guides/chatgpt.md mcp/README.md docs/runbooks/client-connections.md
-npm exec -- markdownlint-cli2 apps/docs/src/content/docs/guides/agents.md apps/docs/src/content/docs/guides/codex.md apps/docs/src/content/docs/guides/chatgpt.md mcp/README.md docs/runbooks/client-connections.md
-npm run check --workspace @scratchpad/docs
-npm run build --workspace @scratchpad/docs
+bunx prettier --check apps/docs/src/content/docs/guides/agents.md apps/docs/src/content/docs/guides/codex.md apps/docs/src/content/docs/guides/chatgpt.md mcp/README.md docs/runbooks/client-connections.md
+bunx markdownlint-cli2 apps/docs/src/content/docs/guides/agents.md apps/docs/src/content/docs/guides/codex.md apps/docs/src/content/docs/guides/chatgpt.md mcp/README.md docs/runbooks/client-connections.md
+bun run --filter @scratchpad/docs check
+bun run --filter @scratchpad/docs build
 ```
 
 Check rendered pages at desktop and mobile widths, image paths, heading anchors, and client navigation links. A static build confirms output generation; a Pages deployment and a real client connection are separate acceptance checks.

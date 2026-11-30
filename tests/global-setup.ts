@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 // (SCRATCHPAD_E2E_SERVER_BINARY) already carries its own.
 export default function globalSetup() {
   if (process.env.SCRATCHPAD_E2E_SKIP_WEB_BUILD === "1") return;
-  execFileSync("npm", ["run", "build", "-w", "@scratchpad/web"], {
+  execFileSync("bun", ["run", "--filter", "@scratchpad/web", "build"], {
     cwd: resolve(import.meta.dirname, ".."),
     stdio: "inherit",
     timeout: 120_000,

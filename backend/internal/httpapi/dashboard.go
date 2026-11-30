@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// The dashboard is a static single-page app. `npm run build -w @scratchpad/web`
+// The dashboard is a static single-page app. `bun run --filter @scratchpad/web build`
 // writes it to dashboard/dist, which is not committed; placeholder.txt keeps
 // the directory embeddable in a checkout with no web build.
 //

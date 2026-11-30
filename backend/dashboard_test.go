@@ -9,7 +9,7 @@ import (
 )
 
 // The server binary embeds whatever dashboard build is in the checkout: the
-// real one after `npm run build -w @scratchpad/web`, none otherwise. Both are
+// real one after `bun run --filter @scratchpad/web build`, none otherwise. Both are
 // valid here; internal/httpapi tests cover the file handling itself.
 func TestEmbeddedDashboardServesOnlyTheRootDocument(t *testing.T) {
 	t.Setenv("SCRATCHPAD_DASHBOARD_URL", "")

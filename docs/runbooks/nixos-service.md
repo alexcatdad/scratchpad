@@ -32,11 +32,12 @@ GitHub OAuth callback setup is in [github-oauth.md](github-oauth.md).
 
 ## Build
 
-`flake.lock` pins nixpkgs. After changing Go or npm dependencies, set the
-matching `vendorHash` (`nix/package.nix`) or `npmDepsHash` (`nix/dashboard.nix`) to
+`flake.lock` pins nixpkgs. After changing Go or JavaScript dependencies, set the
+matching `vendorHash` (`nix/package.nix`) or `outputHash` (`nix/node-modules.nix`) to
 `lib.fakeHash`, run `nix build .#scratchpad-server .#scratchpad-dashboard`, and
-copy the reported hash back. `npmDepsHash` changes whenever `package-lock.json`
-does. The server builds with Go 1.27 (`buildGo127Module`) and copies the
+copy the reported hash back. `outputHash` changes whenever `bun.lock` or the
+nixpkgs `bun` version does; it installs native packages for every platform, so
+one value serves all systems. The server builds with Go 1.27 (`buildGo127Module`) and copies the
 dashboard build into `internal/httpapi/dashboard/dist` before compiling, where
 `go:embed` picks it up.
 

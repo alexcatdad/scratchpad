@@ -59,9 +59,9 @@ The synthetic HTTP fixture in `mcp/integration/service_stdio_test.go` is supplem
 From the repository root, after dependency installation:
 
 ```sh
-npm run build
-npx playwright install chromium
-npm run test:e2e
+bun run build
+bunx playwright install chromium
+bun run test:e2e
 ```
 
 See [the integration runbook](../../mcp/integration/README.md) for manually running capture and verification against a disposable production server. The automated browser test creates its own disposable SQLite database, virtual authenticator, SSH key, and Git workspace.
@@ -89,8 +89,8 @@ brew info --json=v2 alexcatdad/tap/scratchpad-mcp
 brew list --versions scratchpad-mcp
 brew test alexcatdad/tap/scratchpad-mcp
 "$(brew --prefix scratchpad-mcp)/bin/scratchpad-mcp" --version
-npm run build -w @scratchpad/web
-SCRATCHPAD_E2E_MCP_BINARY="$(brew --prefix scratchpad-mcp)/bin/scratchpad-mcp" npm run test:e2e
+bun run --filter @scratchpad/web build
+SCRATCHPAD_E2E_MCP_BINARY="$(brew --prefix scratchpad-mcp)/bin/scratchpad-mcp" bun run test:e2e
 ```
 
 Check the formula version and executable output against the intended release version before claiming acceptance. `brew test` checks the formula's own smoke test; the final command additionally proves real SSH enrollment, capture and retrieval through the installed executable, server restart, and persisted retry identity. Run on each platform whose installation is being accepted; one Apple Silicon installation does not prove Intel macOS or Linux installation.
@@ -98,7 +98,7 @@ Check the formula version and executable output against the intended release ver
 To also validate the installed MCP against a published application image, pull the exact release image first, then select it explicitly:
 
 ```sh
-SCRATCHPAD_E2E_DOCKER=1 SCRATCHPAD_E2E_IMAGE=ghcr.io/alexcatdad/scratchpad:v0.1.2 SCRATCHPAD_E2E_MCP_BINARY="$(brew --prefix scratchpad-mcp)/bin/scratchpad-mcp" npm run test:e2e
+SCRATCHPAD_E2E_DOCKER=1 SCRATCHPAD_E2E_IMAGE=ghcr.io/alexcatdad/scratchpad:v0.1.2 SCRATCHPAD_E2E_MCP_BINARY="$(brew --prefix scratchpad-mcp)/bin/scratchpad-mcp" bun run test:e2e
 ```
 
 This adds the named-volume backup/restore workflow documented in [container acceptance](container-acceptance.md). Pulling an image, installing or upgrading a formula, verifying published checksums/signatures, and checking Apple notarization are separate release steps described in [the release runbook](release.md). The runner does not install, upgrade, publish, sign, or notarize anything.

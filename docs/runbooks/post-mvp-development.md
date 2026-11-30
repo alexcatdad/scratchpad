@@ -20,12 +20,12 @@ Implement and verify the complete remaining product described in [the verificati
 Run from the repository root:
 
 ```sh
-npm ci
-npm run lint
-npm run typecheck
-npm test
-npm run build
-npm run test:e2e
+bun install --frozen-lockfile
+bun run lint
+bun run typecheck
+bun run test
+bun run build
+bun run test:e2e
 ```
 
 Run Go checks from `mcp`:

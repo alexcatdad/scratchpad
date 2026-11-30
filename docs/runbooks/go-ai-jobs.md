@@ -41,7 +41,7 @@ Rejection records review status and actor without creating curated evidence. Bot
 ## Verification
 
 ```sh
-npm run test:backend
+bun run test:backend
 ```
 
 Supply disposable `TEST_POSTGRES_URL` for PostgreSQL. Real-process HTTP tests cover durable enqueue/list/restart, failed-job optimistic retry, scope consent, provider-outage-independent enqueue and late audit rollback. Embedding workflows verify semantic retrieval across restart, abandoned-lease recovery with competing servers and consent revocation during provider waits on both engines. A long-record fixture verifies Unicode preservation. Operational SQLite backup/restore verifies durable execution state independently of the live source. Synthetic provider responses replace only the external network boundary. These checks do not establish PostgreSQL operational restore, new passage RAG or deployed acceptance.

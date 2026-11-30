@@ -21,21 +21,18 @@ vars:
 tasks:
   # --- app-owned recipes ---
   check:
-    desc: Full local gate (lint, type-check, build and tests for npm, Go and Swift)
+    desc: Full local gate (lint, type-check, build and tests for bun, Go and Swift)
     cmds:
       - task: lint
       - task: build
       - task: test
 
-  # Release-tools runs `check` in a clean checkout, so the npm tasks install
-  # the locked dependencies first. Skipped when node_modules matches the lock.
-  npm:install:
+  # Release-tools runs `check` in a clean checkout, so the bun tasks install
+  # the locked dependencies first; with node_modules current this is a no-op.
+  bun:install:
     internal: true
-    status:
-      - test -x node_modules/.bin/biome
-      - test node_modules/.package-lock.json -nt package-lock.json
     cmds:
-      - npm ci --no-audit --no-fund
+      - bun install --frozen-lockfile
 
   # golangci-lint is pinned in tools/lint/go.mod and built into .tools/.
   golangci-lint:install:
@@ -49,11 +46,11 @@ tasks:
       - go -C tools/lint build -o ../../.tools/golangci-lint github.com/golangci/golangci-lint/v2/cmd/golangci-lint
 
   lint:
-    desc: Format, lint and type checks (npm, gofmt, go vet, golangci-lint, swift-format; SKIP_SWIFT=1 skips Swift)
-    deps: [npm:install, golangci-lint:install]
+    desc: Format, lint and type checks (bun, gofmt, go vet, golangci-lint, swift-format; SKIP_SWIFT=1 skips Swift)
+    deps: [bun:install, golangci-lint:install]
     cmds:
-      - npm run lint
-      - npm run typecheck
+      - bun run lint
+      - bun run typecheck
       - for: [backend, mcp, packages/clients/go]
         cmd: test -z "$(gofmt -l {{.ITEM}})"
       - for: [backend, mcp, packages/clients/go]
@@ -65,9 +62,9 @@ tasks:
 
   build:
     desc: Build the web workspaces, Go binaries and the Swift package (SKIP_SWIFT=1 skips Swift)
-    deps: [npm:install]
+    deps: [bun:install]
     cmds:
-      - npm run build
+      - bun run build
       - go -C backend build ./...
       - go -C mcp build ./...
       - cmd: DEVELOPER_DIR="$(xcode-select -p)" swift build --package-path macos --build-tests -Xswiftc -warnings-as-errors
@@ -77,10 +74,10 @@ tasks:
   # The web workspace (1.3%) and packages/clients/go (2.4%, mostly generated
   # code) are under 60% and have no floor yet.
   test:
-    desc: npm, Go race and Swift tests with coverage floors (SKIP_SWIFT=1 skips Swift)
-    deps: [npm:install]
+    desc: bun, Go race and Swift tests with coverage floors (SKIP_SWIFT=1 skips Swift)
+    deps: [bun:install]
     cmds:
-      - npm test
+      - bun run test
       - sh scripts/coverage-go.sh mcp {{.MCP_COVERAGE_FLOOR}} ./internal/...,./cmd/...
       - sh scripts/coverage-backend.sh {{.BACKEND_COVERAGE_FLOOR}} -timeout 30m
       - go -C packages/clients/go test -race -count=1 ./...
@@ -88,11 +85,11 @@ tasks:
         if: '[ -z "$SKIP_SWIFT" ]'
 
   security:
-    desc: Known-vulnerability scan for Go modules and production npm dependencies
+    desc: Known-vulnerability scan for Go modules and production JavaScript dependencies
     cmds:
       - for: [backend, mcp, packages/clients/go]
         cmd: cd {{.ITEM}} && go run golang.org/x/vuln/cmd/govulncheck@{{.GOVULNCHECK_VERSION}} ./...
-      - npm audit --omit=dev --audit-level=high
+      - bun audit --omit=dev --audit-level=high
 
   screenshots:
     desc: Render the documentation screenshots (fixture state, no screen capture) into apps/docs/src/assets/screenshots

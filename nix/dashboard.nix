@@ -1,8 +1,8 @@
 # The dashboard as static files (index.html and hashed assets). It is a build
 # input of the server package, which embeds it; nothing runs it at runtime.
-{ lib, buildNpmPackage, nodejs_24 }:
+{ lib, stdenvNoCC, callPackage, bun, nodejs_24 }:
 
-buildNpmPackage {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "scratchpad-dashboard";
   version = "0.0.0-dev";
 
@@ -13,10 +13,20 @@ buildNpmPackage {
       in !(builtins.elem name [ "node_modules" "dist" "backend" ".git" "test-results" ]);
   };
 
-  nodejs = nodejs_24;
-  npmWorkspace = "apps/web";
+  nativeBuildInputs = [ bun nodejs_24 ];
+  dontConfigure = true;
 
-  npmDepsHash = "sha256-V0wqGBPOOSE6TELsaV/jCMtuk+rpgYy32CX52wIq/+s=";
+  passthru.nodeModules = callPackage ./node-modules.nix { };
+
+  buildPhase = ''
+    runHook preBuild
+    export HOME=$TMPDIR
+    cp -r ${finalAttrs.passthru.nodeModules}/. .
+    chmod -R u+w .
+    patchShebangs node_modules apps/web/node_modules
+    bun run --filter @scratchpad/web build
+    runHook postBuild
+  '';
 
   # Vite writes the build where the Go module embeds it from.
   installPhase = ''
@@ -25,7 +35,6 @@ buildNpmPackage {
     cp -r backend/internal/httpapi/dashboard/dist $out
     runHook postInstall
   '';
-  dontNpmInstall = true;
 
   meta.description = "Scratchpad dashboard static build";
-}
+})

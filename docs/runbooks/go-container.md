@@ -19,7 +19,7 @@ docker --context LOCAL_CONTEXT build --target go-runtime -t scratchpad-go:local 
 TEST_DOCKER_CONTEXT=LOCAL_CONTEXT bash scripts/build-rollback-fixture.sh scratchpad-retained:local
 TEST_DOCKER_CONTEXT=LOCAL_CONTEXT TEST_GO_IMAGE=scratchpad-go:local \
 TEST_RETAINED_IMAGE=scratchpad-retained:local \
-  npx playwright test tests/go-container.spec.ts
+  bunx playwright test tests/go-container.spec.ts
 ```
 
 Use the project's Node version and installed dependencies for the browser test.
@@ -71,7 +71,7 @@ CLI migration, then checks the dashboard document and asset headers, caching,
 `404` for every other path, the access log and a clean shutdown:
 
 ```sh
-npx playwright test tests/go-runtime.spec.ts
+bunx playwright test tests/go-runtime.spec.ts
 ```
 
 The image workflow creates only randomly named test containers and volumes in
