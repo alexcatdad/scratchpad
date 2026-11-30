@@ -1,16 +1,16 @@
 # The dashboard is built to static files and embedded in the Go binary, so the
-# final image runs one process and contains no Node runtime.
-FROM node:24.21.0-bookworm-slim AS web-build
+# final image runs one process and contains no JavaScript runtime.
+FROM oven/bun:1.4.5-slim AS web-build
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package.json bun.lock bunfig.toml ./
 COPY apps/web/package.json apps/web/package.json
 COPY apps/docs/package.json apps/docs/package.json
 COPY packages/clients/typescript/package.json packages/clients/typescript/package.json
 COPY packages/clients/generator/package.json packages/clients/generator/package.json
-RUN npm ci --workspace @scratchpad/web
+RUN bun install --frozen-lockfile --filter @scratchpad/web
 COPY apps/web apps/web
 # Vite writes the build to backend/internal/httpapi/dashboard/dist.
-RUN npm run build -w @scratchpad/web
+RUN bun run --filter @scratchpad/web build
 
 FROM golang:1.27.3-bookworm AS go-build
 WORKDIR /src

@@ -13,11 +13,11 @@ Valid ordinary explicit relationships retain their existing native archive behav
 ## Verification
 
 ```sh
-fnm exec --using=24.21.0 npm exec -w @scratchpad/web -- vitest run src/server/ai.test.ts src/server/imports.test.ts
-fnm exec --using=24.21.0 npm run lint
-fnm exec --using=24.21.0 npm run typecheck
-fnm exec --using=24.21.0 npm test
-fnm exec --using=24.21.0 npm run build
+fnm exec --using=24.21.0 bun run --filter @scratchpad/web test src/server/ai.test.ts src/server/imports.test.ts
+fnm exec --using=24.21.0 bun run lint
+fnm exec --using=24.21.0 bun run typecheck
+fnm exec --using=24.21.0 bun run test
+fnm exec --using=24.21.0 bun run build
 ```
 
 Synthetic public regressions reproduced acceptance of a stored `replaces` suggestion and native import of invalid derived content on main. Corrected cases cover both lifecycle types, uncited and missing endpoints, self edges, classification type errors and model content belonging to a different kind. Valid source-bound refinement imports, requires consent before review, preserves raw captures, and round trips accepted AI, curated evidence and ordinary relationships. Both changed test files pass all 40 cases.

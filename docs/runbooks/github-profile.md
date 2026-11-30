@@ -32,8 +32,8 @@ The server makes one unauthenticated request to `https://api.github.com/users/{u
 Run the focused tests from the repository root:
 
 ```sh
-npm exec -w @scratchpad/web -- vitest run src/server/github-profile.test.ts
-npm run typecheck -w @scratchpad/web
+bun run --filter @scratchpad/web test src/server/github-profile.test.ts
+bun run --filter @scratchpad/web typecheck
 ```
 
 These tests exercise fixed-origin/no-token requests, public-field filtering, path and avatar safety, organization rejection, response/time bounds, authenticated link/refresh/unlink, audit entries, unchanged credentials and conflict protection. The dashboard acceptance fixture covers the rendered presentation and controls without depending on GitHub availability.

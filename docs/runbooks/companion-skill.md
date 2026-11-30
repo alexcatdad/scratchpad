@@ -146,11 +146,11 @@ is a separate follow-up, not required to evaluate the skill.
 Use the pinned Node version from `.node-version` and existing dependencies:
 
 ```sh
-npm ci
-npm run lint
-npm run typecheck
-npm test
-npm run build
+bun install --frozen-lockfile
+bun run lint
+bun run typecheck
+bun run test
+bun run build
 ```
 
 Run the appropriate Go checks from `mcp/` only if MCP code changes. GitHub Actions
@@ -165,9 +165,9 @@ Run the skill-creator validator using a Python runtime with PyYAML:
 
 ```sh
 python3 /path/to/skill-creator/scripts/quick_validate.py skills/scratchpad-memory
-npm run lint
-npm run check -w @scratchpad/docs
-npm run build -w @scratchpad/docs
+bun run lint
+bun run --filter @scratchpad/docs check
+bun run --filter @scratchpad/docs build
 ```
 
 The public guide contains the user-level copy command. Inspect the destination

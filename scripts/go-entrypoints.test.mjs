@@ -51,13 +51,13 @@ test("container admin forwards arguments and Go configuration to the installed b
   }
 });
 
-for (const phase of ["npm", "go"]) {
+for (const phase of ["bun", "go"]) {
   test(`development termination during ${phase} build prevents subsequent startup`, {
     timeout: 15000,
   }, async () => {
     const dir = mkdtempSync(join(tmpdir(), "scratchpad-dev-entry-"));
     const marker = join(dir, "started");
-    for (const command of ["npm", "go"]) {
+    for (const command of ["bun", "go"]) {
       const binary = join(dir, command);
       writeFileSync(
         binary,
@@ -97,7 +97,7 @@ test("development termination removes a descendant after its build leader exits"
 }, async () => {
   const dir = mkdtempSync(join(tmpdir(), "scratchpad-dev-descendant-"));
   const marker = join(dir, "descendant");
-  const binary = join(dir, "npm");
+  const binary = join(dir, "bun");
   const descendant = `require('node:fs').writeFileSync(${JSON.stringify(marker)},String(process.pid));process.on('SIGTERM',()=>{});setInterval(()=>{},100);`;
   writeFileSync(
     binary,

@@ -29,9 +29,9 @@ documentation; they do not configure an MCP client or grant access to memory.
 Use the Node version pinned in `.node-version`, from the repository root:
 
 ```sh
-npm run check -w @scratchpad/docs
-npm run build -w @scratchpad/docs
-npm run lint
+bun run --filter @scratchpad/docs check
+bun run --filter @scratchpad/docs build
+bun run lint
 ```
 
 The exporter fails on missing metadata, priority guides, readable counterparts or

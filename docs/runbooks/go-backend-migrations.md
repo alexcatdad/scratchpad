@@ -76,7 +76,7 @@ must satisfy the private-storage policy. Cancellation removes unfinished staging
 files. Do not copy a live main database file as a substitute for online backup.
 
 ```sh
-npm run admin -- backup /absolute/private-backups/pre-go.sqlite
+bun run admin -- backup /absolute/private-backups/pre-go.sqlite
 # In a current source container, call the Go binary directly:
 docker compose exec scratchpad scratchpad-server backup /data/pre-go.sqlite
 ```
@@ -122,8 +122,8 @@ sufficient only after proving the previous Go image accepts the current schema.
 
 ```sh
 go -C backend vet ./...
-npm run test:backend
-npx playwright test --project=go-native
+bun run test:backend
+bunx playwright test --project=go-native
 ```
 
 Supply `TEST_POSTGRES_URL` only for a disposable administrator database; fixtures

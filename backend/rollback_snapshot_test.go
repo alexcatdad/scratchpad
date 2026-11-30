@@ -82,7 +82,7 @@ func historicalAPIURL(t *testing.T) string {
 		}
 	}
 	if err := os.Symlink(filepath.Join(root, "node_modules"), filepath.Join(legacyRoot, "node_modules")); err != nil {
-		t.Fatal("npm ci is required for retained TypeScript rollback verification")
+		t.Fatal("bun install is required for retained TypeScript rollback verification")
 	}
 	apiPath := filepath.Join(srcRoot, "server", "api.ts")
 	if _, err := os.Stat(apiPath); err != nil {

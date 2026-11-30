@@ -17,14 +17,14 @@ Scratchpad is in active development. Start with the repository README, its runbo
 
 ## Verification
 
-Changes must pass the repository lint, formatting, type, test, and build checks appropriate to their language and surface. `task check` runs the full local gate: npm, Go and Swift lint, build and tests with coverage floors (`SKIP_SWIFT=1` skips Swift on Linux). `task security` runs the Go and npm vulnerability scans. Pull requests also run the `Validation` workflow on GitHub. Follow the root scripts rather than assuming that a documentation build also verifies the API, the `scratchpad` command or the app.
+Changes must pass the repository lint, formatting, type, test, and build checks appropriate to their language and surface. `task check` runs the full local gate: bun, Go and Swift lint, build and tests with coverage floors (`SKIP_SWIFT=1` skips Swift on Linux). `task security` runs the Go and bun vulnerability scans. Pull requests also run the `Validation` workflow on GitHub. Follow the root scripts rather than assuming that a documentation build also verifies the API, the `scratchpad` command or the app.
 
 For documentation changes, run:
 
 ```sh
-npm run lint
-npm run check --workspace @scratchpad/docs
-npm run build --workspace @scratchpad/docs
+bun run lint
+bun run --filter @scratchpad/docs check
+bun run --filter @scratchpad/docs build
 ```
 
 Also inspect the rendered page, its mobile navigation, and links beneath `/scratchpad/`. A static build alone cannot detect every visual or deployment problem.

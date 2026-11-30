@@ -16,11 +16,11 @@ configured `Origin` for mutations. Never put tokens in source control.
 From the repository root, with Node 24 or later, Go 1.25 or later and OpenSSH:
 
 ```sh
-npm ci
-npm run sdk:generate
-npm run sdk:check
-npm run sdk:test
-npm run sdk:build
+bun install --frozen-lockfile
+bun run sdk:generate
+bun run sdk:check
+bun run sdk:test
+bun run sdk:build
 ```
 
 The generator pins [openapi-typescript 7.13.0](https://openapi-ts.dev/introduction)
@@ -53,7 +53,7 @@ TEST_POSTGRES_URL=postgres://scratchpad:scratchpad-test@127.0.0.1:5432/scratchpa
 ```
 
 Run with the project Node 24 runtime and installed dependencies. Without the
-disposable PostgreSQL connection, its engine case explicitly skips. `npm run sdk:test`
+disposable PostgreSQL connection, its engine case explicitly skips. `bun run sdk:test`
 uses the SQLite case; the command above adds PostgreSQL when the test database is
 available.
 
@@ -65,8 +65,8 @@ that directory, then `npm run build`; consume that local package with a `file:`
 dependency. Alternatively build and pack a compiled local tarball:
 
 ```sh
-npm run sdk:build
-npm pack --workspace @scratchpad/api-client --pack-destination /tmp
+bun run sdk:build
+bun pm pack --cwd packages/clients/typescript --destination /tmp
 npm install /tmp/scratchpad-api-client-0.3.0.tgz
 ```
 

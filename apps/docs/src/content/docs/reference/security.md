@@ -11,7 +11,7 @@ review has not been performed.
 
 ## First owner and sign-in
 
-`scratchpad-server setup` on the server (`npm run admin -- setup` in a source
+`scratchpad-server setup` on the server (`bun run admin -- setup` in a source
 checkout) creates a 15-minute, single-use setup token.
 The owner supplies it at the configured origin and chooses a first passkey or,
 when the operator configures OAuth, GitHub sign-in. Initial setup closes after

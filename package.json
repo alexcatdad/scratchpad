@@ -12,11 +12,11 @@
   },
   "scripts": {
     "dev": "node scripts/dev-go.mjs",
-    "docs:dev": "npm run dev -w @scratchpad/docs",
-    "build": "npm run build --workspaces",
-    "typecheck": "npm run typecheck -w @scratchpad/web && npm run check -w @scratchpad/docs && npm run typecheck:history",
+    "docs:dev": "bun run --filter @scratchpad/docs dev",
+    "build": "bun run --workspaces build",
+    "typecheck": "bun run --filter @scratchpad/web typecheck && bun run --filter @scratchpad/docs check && bun run typecheck:history",
     "typecheck:history": "apps/web/node_modules/.bin/tsc --ignoreConfig --noEmit --types node --target ES2022 --module ESNext --moduleResolution Bundler --lib ES2022,DOM --strict --esModuleInterop --skipLibCheck scripts/validate-history.ts",
-    "test": "npm run test -w @scratchpad/web && node --test scripts/development-security.test.mjs scripts/backend-shard.test.mjs scripts/go-entrypoints.test.mjs",
+    "test": "bun run --filter @scratchpad/web test && node --test scripts/development-security.test.mjs scripts/backend-shard.test.mjs scripts/go-entrypoints.test.mjs",
     "lint": "biome check . && prettier --check . && markdownlint-cli2 && node scripts/check-decisions.mjs",
     "format": "biome check --write . && prettier --write .",
     "admin": "node scripts/admin-go.mjs",
@@ -24,8 +24,8 @@
     "test:baseline": "playwright test tests/concurrent-agents.spec.ts",
     "test:backend": "go -C backend test -race -count=1 -timeout 20m ./...",
     "sdk:generate": "node scripts/generate-clients.mjs",
-    "sdk:check": "node scripts/generate-clients.mjs --check && npm run typecheck -w @scratchpad/api-client && cd packages/clients/go && go test ./...",
-    "sdk:build": "npm run build -w @scratchpad/api-client",
+    "sdk:check": "node scripts/generate-clients.mjs --check && bun run --filter @scratchpad/api-client typecheck && cd packages/clients/go && go test ./...",
+    "sdk:build": "bun run --filter @scratchpad/api-client build",
     "sdk:test": "go -C backend test -run '^TestGeneratedClientsCallAuthenticatedGoBackend$' -count=1"
   },
   "devDependencies": {

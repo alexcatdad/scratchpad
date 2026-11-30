@@ -34,7 +34,7 @@ try {
   ]) {
     if (checking) {
       if (readFileSync(resolve(root, path), "utf8") !== content)
-        throw new Error(`${path} is stale; run npm run sdk:generate`);
+        throw new Error(`${path} is stale; run bun run sdk:generate`);
     } else writeFileSync(resolve(root, path), content);
   }
 } finally {

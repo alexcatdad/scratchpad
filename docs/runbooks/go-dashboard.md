@@ -11,7 +11,7 @@ Use the project's Node 24 version and installed pinned dependencies. Choose a
 private data directory and binary destination before running these commands:
 
 ```sh
-npm run build -w @scratchpad/web
+bun run --filter @scratchpad/web build
 go -C backend build -o /absolute/private-bin/scratchpad-server ./cmd/scratchpad-server
 SCRATCHPAD_DATABASE_PATH=/absolute/private-data/scratchpad.sqlite \
   /absolute/private-bin/scratchpad-server setup
@@ -22,7 +22,7 @@ The web build writes `index.html` and content-hashed assets to
 `placeholder.txt` beside it keeps the embedded directory present. `go build`
 embeds whatever is there, so build the web workspace first. A binary built
 without it has no dashboard: `/` returns `404 NOT_FOUND` and the API works
-normally. `npm run dev`, the `Dockerfile`, the Nix package and the Playwright
+normally. `bun run dev`, the `Dockerfile`, the Nix package and the Playwright
 global setup all build the dashboard before the server.
 
 The setup command prints the single-use administrator token; keep that terminal
@@ -68,11 +68,11 @@ dashboard GET/HEAD requests to a running `vite dev` instead of serving the
 embedded build, so hot reloading works behind the real origin:
 
 ```sh
-npm run dev -w @scratchpad/web                                # terminal 1: Vite on 127.0.0.1:4000
-SCRATCHPAD_DASHBOARD_URL=http://127.0.0.1:4000 npm run dev    # terminal 2: Go on 127.0.0.1:3000
+bun run --filter @scratchpad/web dev                          # terminal 1: Vite on 127.0.0.1:4000
+SCRATCHPAD_DASHBOARD_URL=http://127.0.0.1:4000 bun run dev    # terminal 2: Go on 127.0.0.1:3000
 ```
 
-With the variable set, `npm run dev` skips the web build. The value must be a
+With the variable set, `bun run dev` skips the web build. The value must be a
 loopback HTTP(S) origin without credentials, query, fragment or a non-root path.
 Go strips authentication cookies, authorization, origin and forwarding headers
 from proxied requests and drops cookies set by the target. If Vite is not
@@ -83,9 +83,9 @@ remains available. Never set this variable in production.
 
 ```sh
 go -C backend test -race -count=1 -run Dashboard ./...
-npx playwright test tests/go-runtime.spec.ts tests/go-dashboard.spec.ts
+bunx playwright test tests/go-runtime.spec.ts tests/go-dashboard.spec.ts
 TEST_POSTGRES_URL=postgres://scratchpad:scratchpad-test@127.0.0.1:5432/scratchpad_test \
-  npx playwright test tests/go-dashboard.spec.ts
+  bunx playwright test tests/go-dashboard.spec.ts
 ```
 
 The Playwright global setup (`tests/global-setup.ts`) builds the web workspace

@@ -109,7 +109,7 @@ func TestSSHChallengePreservesExpiryLexeme(t *testing.T) {
 func TestAuthenticatedHTTP(t *testing.T) {
 	base := os.Getenv("SCRATCHPAD_SDK_TEST_URL")
 	if base == "" {
-		t.Skip("run npm run sdk:test for the real API fixture")
+		t.Skip("run bun run sdk:test for the real API fixture")
 	}
 	client, err := NewAuthenticatedClient(base, Auth{Token: os.Getenv("SCRATCHPAD_SDK_TEST_TOKEN")})
 	if err != nil {

@@ -27,7 +27,7 @@ AI jobs. No Node process runs in any deployment.
 The dashboard (`apps/web`) is a static single-page app: plain Vite with TanStack
 Router, one route at `/` whose state lives in the query string, and all data
 fetched in the browser from `/api/v1` on the same origin. It has no server-side
-logic. `npm run build -w @scratchpad/web` writes static files to
+logic. `bun run --filter @scratchpad/web build` writes static files to
 `backend/internal/httpapi/dashboard/dist`, which the Go binary embeds
 (`go:embed`) and serves for GET and HEAD outside `/api/`: `index.html` for `/`
 only (no fallback for other paths, which are `404 NOT_FOUND`), revalidated with

@@ -16,7 +16,7 @@
       "!**/playwright-report",
       "!**/routeTree.gen.ts",
       "!**/go.sum",
-      "!**/package-lock.json",
+      "!**/bun.lock",
       "!packages/clients/typescript/schema.ts",
       "!**/session-progress"
     ]

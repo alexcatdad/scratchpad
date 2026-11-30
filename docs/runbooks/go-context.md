@@ -33,9 +33,9 @@ The MCP `get_project_context` tool accepts optional `version`, `limit`, `maxChar
 ## Verification
 
 ```sh
-npm run test:backend
+bun run test:backend
 go -C mcp test -race -count=1 ./...
-npm run sdk:check
+bun run sdk:check
 ```
 
 Supply disposable `TEST_POSTGRES_URL` for PostgreSQL. Real HTTP tests cover question-only capture, immutable linked answers, accepted versus suggested evidence, archived/restored/superseded sources, malformed historical empty answers, version/limit validation, current state preceding newer unverified history, distinct previews, exact omission counts and Unicode-safe byte budgets. The existing integration command's `questions` phase drives actual authenticated stdio capture, retry, source detail and both context modes on both engines. SQL fixtures are inputs; verification uses the public API.
