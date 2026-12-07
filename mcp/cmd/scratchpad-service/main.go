@@ -5,10 +5,12 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/alexcatdad/scratchpad/mcp/internal/delivery"
 	"github.com/alexcatdad/scratchpad/mcp/internal/localcapture"
@@ -57,7 +59,7 @@ func safeStartupMessage(err error) string {
 	}
 }
 
-func run() error {
+func run() (err error) {
 	defaultDB, err := defaultDatabasePath()
 	if err != nil {
 		return err
@@ -69,6 +71,7 @@ func run() error {
 	defaultHelper := filepath.Clean(filepath.Join(filepath.Dir(executable), "..", "Helpers", "scratchpad-keychain.app", "Contents", "MacOS", "scratchpad-keychain"))
 	dbPath := flag.String("database", defaultDB, "")
 	socketPath := flag.String("socket", localcapture.DefaultSocketPath(), "")
+	logFlag := flag.String("log", "", "")
 	helperPath := flag.String("key-helper", defaultHelper, "")
 	identifier := flag.String("key-identifier", keyIdentifier, "")
 	upgradeServicePath := flag.String("upgrade-service-path", "", "")
@@ -119,6 +122,13 @@ func run() error {
 	if err = startup.Prepare(); err != nil {
 		return err
 	}
+	logger, closeLog := openServiceLog(*logFlag, *dbPath)
+	defer closeLog()
+	defer func() {
+		if err != nil && !errors.Is(err, errPersistentlyStopped) {
+			logger.Error("service failed", "reason", safeStartupMessage(err))
+		}
+	}()
 	upgradeInProgress, err := localcapture.UpgradeInProgress()
 	if err != nil || (upgradeInProgress && !*upgradeResume) {
 		return localcapture.ErrConflictSentinel
@@ -133,6 +143,7 @@ func run() error {
 	runtime, err := localcapture.NewRuntime(ctx, localcapture.ServiceOptions{
 		Store: store, Adapter: delivery.NewAdapter(), ExplicitStart: *explicitStart, ExitAfterQuiesce: true, DeferWorker: true,
 		Version: version, Build: buildNumber,
+		Logger: logger,
 	})
 	if err != nil {
 		_ = store.Close()
@@ -157,12 +168,34 @@ func run() error {
 		runtime.Close()
 		return err
 	}
+	logger.Info("service started", "version", version, "build", buildNumber, "queueSchema", localcapture.QueueSchemaVersion)
 	serveErr := server.Serve(ctx)
+	logger.Info("service stopping")
 	runtime.Close()
 	if serveErr != nil && ctx.Err() == nil {
 		return serveErr
 	}
 	return nil
+}
+
+// openServiceLog opens the metadata-only service log, by default service.log
+// next to the database. Logging never stops the service: if the file cannot be
+// opened, events are discarded.
+func openServiceLog(path, dbPath string) (*slog.Logger, func()) {
+	if path == "" {
+		path = filepath.Join(filepath.Dir(dbPath), "service.log")
+	}
+	w, err := localcapture.OpenLogFile(path, 1<<20)
+	if err != nil {
+		return slog.New(slog.DiscardHandler), func() {}
+	}
+	utc := func(groups []string, a slog.Attr) slog.Attr {
+		if a.Key == slog.TimeKey && len(groups) == 0 {
+			a.Value = slog.TimeValue(a.Value.Time().UTC().Truncate(time.Millisecond))
+		}
+		return a
+	}
+	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{ReplaceAttr: utc})), func() { _ = w.Close() }
 }
 
 func defaultDatabasePath() (string, error) {

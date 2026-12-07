@@ -94,10 +94,10 @@ func (r *Runtime) OnlineRequest(ctx context.Context, req OnlineRequest) (OnlineR
 	out, err := adapter.OnlineRequest(ctx, Binding{ServerURL: c.ServerURL, CredentialFingerprint: c.CredentialFingerprint, PublicKeyPath: c.PublicKeyPath, SigningKeyPath: c.SigningKeyPath, SSHAgentSocket: c.SSHAgentSocket}, req)
 	if err != nil {
 		code, _ := classifyFailure(err, DeliveryConnectivity, true)
-		r.noteConnectionFor(generation, code)
+		r.noteConnectionFor(generation, code, err)
 		return OnlineResponse{}, err
 	}
-	if !r.noteConnectionFor(generation, "") {
+	if !r.noteConnectionFor(generation, "", nil) {
 		return OnlineResponse{}, ErrConflictSentinel
 	}
 	return out, nil

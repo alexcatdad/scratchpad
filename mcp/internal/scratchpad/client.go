@@ -44,9 +44,23 @@ type APIError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 	Details any    `json:"details,omitempty"`
+	// Status is the HTTP status of the response that carried the error, or 0.
+	Status int `json:"-"`
 }
 
 func (e *APIError) Error() string { return e.Code + ": " + e.Message }
+
+// HTTPStatusError is a non-2xx response without a Scratchpad error envelope.
+type HTTPStatusError struct{ Status int }
+
+func (e *HTTPStatusError) Error() string { return fmt.Sprintf("scratchpad HTTP %d", e.Status) }
+
+// LocalSigningError marks a failure to read the enrolled public key or to sign
+// the challenge locally, so it is not reported as a network failure.
+type LocalSigningError struct{ Err error }
+
+func (e *LocalSigningError) Error() string { return e.Err.Error() }
+func (e *LocalSigningError) Unwrap() error { return e.Err }
 func NewClient(c Config) (*Client, error) {
 	if c.SSHAgentSocket != "" && (!filepath.IsAbs(c.SSHAgentSocket) || len(c.SSHAgentSocket) > 4096 || strings.ContainsAny(c.SSHAgentSocket, "\x00\r\n")) {
 		return nil, errors.New("SSH agent socket must be an absolute path")
@@ -111,9 +125,10 @@ func (c *Client) rawWithHTTP(ctx context.Context, httpClient *http.Client, metho
 			Error APIError `json:"error"`
 		}
 		if json.Unmarshal(data, &envelope) == nil && envelope.Error.Code != "" {
+			envelope.Error.Status = res.StatusCode
 			return &envelope.Error
 		}
-		return fmt.Errorf("scratchpad HTTP %d", res.StatusCode)
+		return &HTTPStatusError{Status: res.StatusCode}
 	}
 	if out != nil && len(data) > 0 {
 		decoder := json.NewDecoder(bytes.NewReader(data))
@@ -136,7 +151,7 @@ func (c *Client) authenticate(ctx context.Context) (string, error) {
 	}
 	pub, err := os.ReadFile(c.Config.PublicKeyPath)
 	if err != nil {
-		return "", fmt.Errorf("read enrolled public key: %w", err)
+		return "", &LocalSigningError{fmt.Errorf("read enrolled public key: %w", err)}
 	}
 	var challenge struct {
 		ChallengeID string `json:"challengeId"`
@@ -201,7 +216,7 @@ func (c *Client) authenticate(ctx context.Context) (string, error) {
 	}
 	publicFields := strings.Fields(string(pub))
 	if len(publicFields) < 2 {
-		return "", errors.New("invalid local public key")
+		return "", &LocalSigningError{errors.New("invalid local public key")}
 	}
 	proof, err := json.Marshal([]any{"scratchpad-ssh-proof", 2, recipient, "ssh_login", challenge.ChallengeID, challenge.Nonce, strings.Join(publicFields[:2], " "), challenge.ExpiresAt})
 	if err != nil {
@@ -214,7 +229,7 @@ func (c *Client) authenticate(ctx context.Context) (string, error) {
 	cmd.Stdin = bytes.NewReader(proof)
 	signature, err := cmd.Output()
 	if err != nil {
-		return "", fmt.Errorf("sign challenge (unlock your SSH agent/key): %w", err)
+		return "", &LocalSigningError{fmt.Errorf("sign challenge (unlock your SSH agent/key): %w", err)}
 	}
 	var session struct {
 		Token               string    `json:"accessToken"`

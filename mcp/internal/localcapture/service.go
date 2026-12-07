@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math"
 	"net/url"
 	"strings"
@@ -24,6 +25,8 @@ type ServiceOptions struct {
 	// Version and Build identify this service binary in Status.
 	Version string
 	Build   string
+	// Logger receives metadata-only diagnostic events; nil discards them.
+	Logger *slog.Logger
 }
 
 const (
@@ -67,6 +70,10 @@ type Runtime struct {
 	stopped                 bool
 	quiescing               bool
 	connection              ConnectionStatus
+	loggedConnection        ConnectionState // connection state last reported in the log
+	connectionKind          FailureKind     // cause of the logged non-connected state
+	lastError               *FailureSummary
+	log                     *slog.Logger
 	lastDelivery            *DeliverySummary
 	version, build          string
 	serverVersion           string
@@ -110,7 +117,10 @@ func NewRuntime(ctx context.Context, options ServiceOptions) (*Runtime, error) {
 	if options.PruneInterval <= 0 {
 		options.PruneInterval = time.Hour
 	}
-	r := &Runtime{store: options.Store, adapter: options.Adapter, wake: make(chan struct{}, 1), probeWake: make(chan struct{}, 1), stop: make(chan struct{}), workerDone: make(chan struct{}), retryMin: options.RetryMin, timeRetryMax: options.RetryMax, healthInterval: options.HealthInterval, pruneInterval: options.PruneInterval, results: map[string]cachedDeliveryResult{}, waiters: map[string]*deliveryWaiter{}, exitAfterQuiesce: options.ExitAfterQuiesce, storageAvailable: true, version: options.Version, build: options.Build}
+	r := &Runtime{store: options.Store, adapter: options.Adapter, wake: make(chan struct{}, 1), probeWake: make(chan struct{}, 1), stop: make(chan struct{}), workerDone: make(chan struct{}), retryMin: options.RetryMin, timeRetryMax: options.RetryMax, healthInterval: options.HealthInterval, pruneInterval: options.PruneInterval, results: map[string]cachedDeliveryResult{}, waiters: map[string]*deliveryWaiter{}, exitAfterQuiesce: options.ExitAfterQuiesce, storageAvailable: true, version: options.Version, build: options.Build, log: options.Logger}
+	if r.log == nil {
+		r.log = slog.New(slog.DiscardHandler)
+	}
 	settings, err := r.store.settings()
 	if err != nil {
 		return nil, err
@@ -118,6 +128,7 @@ func NewRuntime(ctx context.Context, options ServiceOptions) (*Runtime, error) {
 	r.paused = settings.DeliveryPaused
 	r.stopped = settings.ServiceStopped
 	r.connection = settings.Connection
+	r.loggedConnection = settings.Connection.State
 	r.lastDelivery = settings.LastDelivery
 	if options.ExplicitStart && r.stopped {
 		r.stopped = false
@@ -287,14 +298,14 @@ func (r *Runtime) probeConnection(ctx context.Context) {
 	identity, err := r.adapter.Authenticate(ctx, b)
 	if err != nil {
 		code, _ := classifyFailure(err, DeliveryConnectivity, true)
-		r.noteConnectionFor(generation, code)
+		r.noteConnectionFor(generation, code, err)
 		return
 	}
 	if canonicalURL(identity.ServerURL) != canonicalURL(c.ServerURL) || identity.CredentialID == "" || !hasCapability(identity.CaptureCapabilities, CapabilityClientSavedAtV1) {
-		r.noteConnectionFor(generation, DeliveryServerIncompatible)
+		r.noteConnectionFor(generation, DeliveryServerIncompatible, nil)
 		return
 	}
-	if r.noteConnectionFor(generation, "") {
+	if r.noteConnectionFor(generation, "", nil) {
 		r.mu.Lock()
 		r.serverVersion, r.serverCommit = identity.ServerVersion, identity.ServerCommit
 		r.mu.Unlock()
@@ -336,7 +347,7 @@ func (r *Runtime) processOne(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	if !sameBinding(req.Binding, config) {
-		return true, r.fail(env, item.id, item.attempts, DeliveryCredentialChanged, false, ReceiptBlocked)
+		return true, r.fail(env, item.id, item.attempts, DeliveryCredentialChanged, false, ReceiptBlocked, nil)
 	}
 	adapterBinding := req.Binding
 	adapterBinding.PublicKeyPath = config.PublicKeyPath
@@ -345,20 +356,20 @@ func (r *Runtime) processOne(ctx context.Context) (bool, error) {
 	identity, authErr := r.adapter.Authenticate(ctx, adapterBinding)
 	if authErr != nil {
 		code, retryable := classifyFailure(authErr, DeliveryConnectivity, true)
-		r.noteConnection(code)
-		return true, r.fail(env, item.id, item.attempts, code, retryable, ReceiptBlocked)
+		r.noteConnection(code, authErr)
+		return true, r.fail(env, item.id, item.attempts, code, retryable, ReceiptBlocked, authErr)
 	}
 	if canonicalURL(identity.ServerURL) != canonicalURL(req.Binding.ServerURL) || identity.CredentialID == "" {
-		r.noteConnection(DeliveryServerIncompatible)
-		return true, r.fail(env, item.id, item.attempts, DeliveryServerIncompatible, false, ReceiptBlocked)
+		r.noteConnection(DeliveryServerIncompatible, nil)
+		return true, r.fail(env, item.id, item.attempts, DeliveryServerIncompatible, false, ReceiptBlocked, nil)
 	}
 	if !hasCapability(identity.CaptureCapabilities, CapabilityClientSavedAtV1) {
-		r.noteConnection(DeliveryServerIncompatible)
-		return true, r.fail(env, item.id, item.attempts, DeliveryServerIncompatible, false, ReceiptBlocked)
+		r.noteConnection(DeliveryServerIncompatible, nil)
+		return true, r.fail(env, item.id, item.attempts, DeliveryServerIncompatible, false, ReceiptBlocked, nil)
 	}
 	if env.CredentialID != "" && env.CredentialID != identity.CredentialID {
-		r.noteConnection(DeliveryCredentialChanged)
-		return true, r.fail(env, item.id, item.attempts, DeliveryCredentialChanged, false, ReceiptBlocked)
+		r.noteConnection(DeliveryCredentialChanged, nil)
+		return true, r.fail(env, item.id, item.attempts, DeliveryCredentialChanged, false, ReceiptBlocked, nil)
 	}
 	if env.CredentialID == "" {
 		env.CredentialID = identity.CredentialID
@@ -367,22 +378,23 @@ func (r *Runtime) processOne(ctx context.Context) (bool, error) {
 			return false, err
 		}
 	}
-	r.noteConnection("")
+	r.noteConnection("", nil)
 	if req.Scope.ProjectID == "" {
 		if len(req.GitContext) == 0 {
-			return true, r.fail(env, item.id, item.attempts, DeliveryProjectAmbiguous, false, ReceiptNeedsSelection)
+			return true, r.fail(env, item.id, item.attempts, DeliveryProjectAmbiguous, false, ReceiptNeedsSelection, nil)
 		}
 		projectID, resolveErr := r.adapter.ResolveProject(ctx, adapterBinding, identity.CredentialID, req.GitContext)
 		if resolveErr != nil {
 			code, retryable := classifyFailure(resolveErr, DeliveryProjectAmbiguous, false)
+			r.noteConnection(code, resolveErr)
 			state := ReceiptNeedsSelection
 			if code != DeliveryProjectAmbiguous {
 				state = ReceiptBlocked
 			}
-			return true, r.fail(env, item.id, item.attempts, code, retryable, state)
+			return true, r.fail(env, item.id, item.attempts, code, retryable, state, resolveErr)
 		}
 		if strings.TrimSpace(projectID) == "" {
-			return true, r.fail(env, item.id, item.attempts, DeliveryProjectAmbiguous, false, ReceiptNeedsSelection)
+			return true, r.fail(env, item.id, item.attempts, DeliveryProjectAmbiguous, false, ReceiptNeedsSelection, nil)
 		}
 		req.Scope.ProjectID = projectID
 		env.ProjectResolved = true
@@ -400,7 +412,7 @@ func (r *Runtime) processOne(ctx context.Context) (bool, error) {
 	result, deliverErr := r.adapter.Deliver(ctx, DeliveryItem{ReceiptID: env.Receipt.ReceiptID, RequestID: req.RequestID, AcceptedAt: env.Receipt.AcceptedAt, ClientSavedAt: req.ClientSavedAt, Record: req.Record, Scope: req.Scope, GitContext: req.GitContext, Binding: adapterBinding, CredentialID: identity.CredentialID, Mirror: req.Mirror})
 	if deliverErr != nil {
 		code, retryable := classifyFailure(deliverErr, DeliveryConnectivity, true)
-		r.noteConnection(code)
+		r.noteConnection(code, deliverErr)
 		state := ReceiptBlocked
 		if code == DeliveryServerRejected {
 			state = ReceiptRejected
@@ -408,11 +420,11 @@ func (r *Runtime) processOne(ctx context.Context) (bool, error) {
 		if code == DeliveryProjectAmbiguous {
 			state = ReceiptNeedsSelection
 		}
-		return true, r.fail(env, item.id, item.attempts, code, retryable, state)
+		return true, r.fail(env, item.id, item.attempts, code, retryable, state, deliverErr)
 	}
 	if result.RecordID == "" || result.ProjectID == "" || result.ServerRecordedAt == "" {
-		r.noteConnection(DeliveryServerIncompatible)
-		return true, r.fail(env, item.id, item.attempts, DeliveryServerIncompatible, false, ReceiptBlocked)
+		r.noteConnection(DeliveryServerIncompatible, nil)
+		return true, r.fail(env, item.id, item.attempts, DeliveryServerIncompatible, false, ReceiptBlocked, nil)
 	}
 	env.Receipt.State = ReceiptDelivered
 	env.Receipt.CentralRecordID = result.RecordID
@@ -437,6 +449,7 @@ func (r *Runtime) processOne(ctx context.Context) (bool, error) {
 	}
 	r.publishDeliveryWaiterLocked(req.RequestID, env.Receipt, result)
 	r.resultsMu.Unlock()
+	r.log.Info("capture delivered", "receipt", env.Receipt.ReceiptID, "attempts", item.attempts+1)
 	r.noteDelivery(DeliveryCode(""), false)
 	return true, nil
 }
@@ -569,7 +582,7 @@ func (r *Runtime) deliveryResult(id string) (DeliveryResult, bool) {
 	return cloneDeliveryResult(cached.result), true
 }
 
-func (r *Runtime) fail(env storedEnvelope, id string, attempts int, code DeliveryCode, retry bool, state ReceiptState) error {
+func (r *Runtime) fail(env storedEnvelope, id string, attempts int, code DeliveryCode, retry bool, state ReceiptState, cause error) error {
 	now := time.Now().UTC()
 	env.Receipt.State = state
 	env.Receipt.DeliveryCode = code
@@ -579,6 +592,8 @@ func (r *Runtime) fail(env storedEnvelope, id string, attempts int, code Deliver
 	}
 	var next time.Time
 	retry = retry || recoverableDeliveryCode(code)
+	kind, message := failureCause(cause, code)
+	attrs := []any{"receipt", env.Receipt.ReceiptID, "attempt", attempts + 1, "code", code, "kind", kind, "message", message, "state", state, "retry", retry}
 	if retry {
 		delay := r.retryMin * time.Duration(math.Pow(2, float64(min(attempts, 10))))
 		if delay > r.timeRetryMax {
@@ -586,6 +601,7 @@ func (r *Runtime) fail(env storedEnvelope, id string, attempts int, code Deliver
 		}
 		next = now.Add(delay)
 		env.Receipt.NextAttemptAt = next.Format(time.RFC3339Nano)
+		attrs = append(attrs, "nextAttemptIn", delay)
 	} else {
 		next = time.Now().Add(365 * 24 * time.Hour)
 		env.Receipt.NextAttemptAt = ""
@@ -593,6 +609,7 @@ func (r *Runtime) fail(env storedEnvelope, id string, attempts int, code Deliver
 	if err := r.store.updateEnvelope(id, env, next, attempts+1); err != nil {
 		return err
 	}
+	r.log.Warn("capture delivery failed", attrs...)
 	r.noteDelivery(code, retry)
 	return nil
 }
@@ -611,8 +628,21 @@ func (r *Runtime) markStorageFailure(err error) {
 		return
 	}
 	r.mu.Lock()
-	r.storageAvailable = false
+	r.storageUnavailableLocked(err)
 	r.mu.Unlock()
+}
+
+// storageUnavailableLocked marks local storage unavailable and logs only the
+// transition. The caller holds r.mu.
+func (r *Runtime) storageUnavailableLocked(err error) {
+	if r.storageAvailable {
+		reason := "storage_failed"
+		if errors.Is(err, ErrKeyUnavailableSentinel) {
+			reason = "key_unavailable"
+		}
+		r.log.Error("local storage unavailable", "reason", reason)
+	}
+	r.storageAvailable = false
 }
 
 func classifyFailure(err error, fallback DeliveryCode, retryable bool) (DeliveryCode, bool) {
@@ -637,7 +667,10 @@ func sameBinding(b Binding, c ServiceConfiguration) bool {
 	return canonicalURL(b.ServerURL) == canonicalURL(c.ServerURL) && b.CredentialFingerprint == c.CredentialFingerprint
 }
 
-func (r *Runtime) noteConnection(code DeliveryCode) {
+// noteConnection records a connection observation. A failure also becomes
+// lastError; only a change of state or failure kind is logged, so periodic
+// probes do not repeat lines.
+func (r *Runtime) noteConnection(code DeliveryCode, cause error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	state := ConnectionConnected
@@ -653,22 +686,44 @@ func (r *Runtime) noteConnection(code DeliveryCode) {
 	case DeliveryServerRejected, DeliveryConflict:
 		state = ConnectionUnknown
 	}
-	r.connection = ConnectionStatus{State: state, CheckedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+	now := time.Now().UTC().Format(time.RFC3339Nano)
+	var kind FailureKind
+	var message string
+	if code != "" {
+		kind, message = failureCause(cause, code)
+		r.lastError = &FailureSummary{Kind: kind, Message: message, At: now}
+	}
+	r.connection = ConnectionStatus{State: state, CheckedAt: now}
+	// A capture-level failure (unresolved project, rejection, conflict) says
+	// nothing about the transport and is logged as a delivery failure instead.
+	if state == ConnectionConnected {
+		kind = ""
+	}
+	capture := code == DeliveryServerRejected || code == DeliveryConflict
+	if !capture && (r.loggedConnection != state || r.connectionKind != kind) {
+		previous := r.loggedConnection
+		r.loggedConnection, r.connectionKind = state, kind
+		if state == ConnectionConnected {
+			r.log.Info("connection changed", "from", previous, "to", state)
+		} else {
+			r.log.Warn("connection changed", "from", previous, "to", state, "kind", kind, "message", message)
+		}
+	}
 	if err := r.persistSettingsLocked(); err != nil {
-		r.storageAvailable = false
+		r.storageUnavailableLocked(err)
 	}
 }
 
 // noteConnectionFor publishes an observation only while the configuration
 // generation it observed is still current. A slow verification for a former
 // server or signer must not overwrite the status of the newly selected one.
-func (r *Runtime) noteConnectionFor(generation uint64, code DeliveryCode) bool {
+func (r *Runtime) noteConnectionFor(generation uint64, code DeliveryCode, cause error) bool {
 	r.configMu.RLock()
 	defer r.configMu.RUnlock()
 	if r.configGeneration != generation {
 		return false
 	}
-	r.noteConnection(code)
+	r.noteConnection(code, cause)
 	return true
 }
 func (r *Runtime) noteDelivery(code DeliveryCode, retry bool) {
@@ -680,7 +735,7 @@ func (r *Runtime) noteDelivery(code DeliveryCode, retry bool) {
 		r.lastDelivery = &DeliverySummary{Code: code, At: time.Now().UTC().Format(time.RFC3339Nano), Retryable: retry}
 	}
 	if err := r.persistSettingsLocked(); err != nil {
-		r.storageAvailable = false
+		r.storageUnavailableLocked(err)
 	}
 }
 func (r *Runtime) persistSettings() error {
@@ -899,14 +954,19 @@ func (r *Runtime) Status(ctx context.Context) (ServiceStatus, error) {
 			connection.State = ConnectionUnknown
 		}
 	}
-	return ServiceStatus{Lifecycle: lifecycle, Pending: states[ReceiptPending], Blocked: states[ReceiptBlocked], Rejected: states[ReceiptRejected], NeedsSelection: states[ReceiptNeedsSelection], KeyAvailable: true, StorageAvailable: r.storageAvailable, LastDelivery: r.lastDelivery, Connection: connection, QueueSchemaVersion: QueueSchemaVersion, ServiceVersion: r.version, ServiceBuild: r.build, ServerVersion: r.serverVersion, ServerCommit: r.serverCommit}, nil
+	var lastError *FailureSummary
+	if r.lastError != nil {
+		summary := *r.lastError
+		lastError = &summary
+	}
+	return ServiceStatus{Lifecycle: lifecycle, Pending: states[ReceiptPending], Blocked: states[ReceiptBlocked], Rejected: states[ReceiptRejected], NeedsSelection: states[ReceiptNeedsSelection], KeyAvailable: true, StorageAvailable: r.storageAvailable, LastDelivery: r.lastDelivery, Connection: connection, LastError: lastError, QueueSchemaVersion: QueueSchemaVersion, ServiceVersion: r.version, ServiceBuild: r.build, ServerVersion: r.serverVersion, ServerCommit: r.serverCommit}, nil
 }
 func (r *Runtime) PauseDelivery(ctx context.Context) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.paused = true
 	if err := r.persistSettingsLocked(); err != nil {
-		r.storageAvailable = false
+		r.storageUnavailableLocked(err)
 		return err
 	}
 	return nil
@@ -919,7 +979,7 @@ func (r *Runtime) ResumeDelivery(ctx context.Context) error {
 	}
 	r.paused = false
 	if err := r.persistSettingsLocked(); err != nil {
-		r.storageAvailable = false
+		r.storageUnavailableLocked(err)
 		return err
 	}
 	select {
@@ -937,7 +997,7 @@ func (r *Runtime) Stop(ctx context.Context) error {
 	r.stopped = true
 	r.lifecycle = LifecycleStopped
 	if err := r.persistSettingsLocked(); err != nil {
-		r.storageAvailable = false
+		r.storageUnavailableLocked(err)
 		r.stopped = false
 		r.mu.Unlock()
 		return err
@@ -1044,11 +1104,15 @@ func (r *Runtime) setConfigurationLocked(c ServiceConfiguration, verified bool) 
 	if previous != c || verified {
 		r.mu.Lock()
 		r.connection = ConnectionStatus{State: ConnectionUnknown}
+		if previous != c {
+			r.lastError = nil
+		}
 		if verified {
 			r.connection = ConnectionStatus{State: ConnectionConnected, CheckedAt: time.Now().UTC().Format(time.RFC3339Nano)}
 		}
+		r.loggedConnection, r.connectionKind = r.connection.State, ""
 		if err = r.persistSettingsLocked(); err != nil {
-			r.storageAvailable = false
+			r.storageUnavailableLocked(err)
 			r.mu.Unlock()
 			return err
 		}
@@ -1124,18 +1188,18 @@ func (r *Runtime) VerifyConnection(ctx context.Context) (VerifyConnectionRespons
 	identity, err := r.adapter.VerifyConnection(ctx, b)
 	if err != nil {
 		code, _ := classifyFailure(err, DeliveryConnectivity, true)
-		if !r.noteConnectionFor(generation, code) {
+		if !r.noteConnectionFor(generation, code, err) {
 			return VerifyConnectionResponse{}, ErrConflictSentinel
 		}
 		return VerifyConnectionResponse{}, err
 	}
 	if canonicalURL(identity.ServerURL) != canonicalURL(c.ServerURL) || identity.CredentialID == "" || !hasCapability(identity.CaptureCapabilities, CapabilityClientSavedAtV1) {
-		if !r.noteConnectionFor(generation, DeliveryServerIncompatible) {
+		if !r.noteConnectionFor(generation, DeliveryServerIncompatible, nil) {
 			return VerifyConnectionResponse{}, ErrConflictSentinel
 		}
 		return VerifyConnectionResponse{}, &DeliveryFailure{Code: DeliveryServerIncompatible}
 	}
-	if !r.noteConnectionFor(generation, "") {
+	if !r.noteConnectionFor(generation, "", nil) {
 		return VerifyConnectionResponse{}, ErrConflictSentinel
 	}
 	if err = r.store.wakeRecoverable(c); err != nil {
@@ -1162,12 +1226,12 @@ func (r *Runtime) ListProjects(ctx context.Context) (ListProjectsResponse, error
 	projects, err := r.adapter.ListProjects(ctx, Binding{ServerURL: c.ServerURL, CredentialFingerprint: c.CredentialFingerprint, PublicKeyPath: c.PublicKeyPath, SigningKeyPath: c.SigningKeyPath, SSHAgentSocket: c.SSHAgentSocket})
 	if err != nil {
 		code, _ := classifyFailure(err, DeliveryConnectivity, true)
-		if !r.noteConnectionFor(generation, code) {
+		if !r.noteConnectionFor(generation, code, err) {
 			return ListProjectsResponse{}, ErrConflictSentinel
 		}
 		return ListProjectsResponse{}, err
 	}
-	if !r.noteConnectionFor(generation, "") {
+	if !r.noteConnectionFor(generation, "", nil) {
 		return ListProjectsResponse{}, ErrConflictSentinel
 	}
 	if err = r.store.wakeRecoverable(c); err != nil {

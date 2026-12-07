@@ -5,12 +5,17 @@ package delivery
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net"
 	"os"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/alexcatdad/scratchpad/mcp/internal/localcapture"
 	"github.com/alexcatdad/scratchpad/mcp/internal/scratchpad"
@@ -196,24 +201,77 @@ func (a *Adapter) Deliver(ctx context.Context, item localcapture.DeliveryItem) (
 }
 
 func classify(err error) error {
+	failure := &localcapture.DeliveryFailure{Code: localcapture.DeliveryConnectivity, Retryable: true}
+	failure.Kind, failure.Message = failureCause(err)
 	var api *scratchpad.APIError
 	if !errors.As(err, &api) {
-		return localcaptureFailure(localcapture.DeliveryConnectivity, true)
+		return failure
 	}
 	switch api.Code {
 	case "SERVER_INCOMPATIBLE":
-		return localcaptureFailure(localcapture.DeliveryServerIncompatible, false)
+		failure.Code, failure.Retryable = localcapture.DeliveryServerIncompatible, false
 	case "AUTH_REQUIRED", "AUTH_INVALID", "AUTH_CHALLENGE_EXPIRED", "AUTH_CHALLENGE_USED":
-		return localcaptureFailure(localcapture.DeliveryAuthentication, true)
+		failure.Code = localcapture.DeliveryAuthentication
 	case "PROJECT_IDENTITY_REQUIRED":
-		return localcaptureFailure(localcapture.DeliveryProjectAmbiguous, false)
+		failure.Code, failure.Retryable = localcapture.DeliveryProjectAmbiguous, false
 	case "CONFLICT":
-		return localcaptureFailure(localcapture.DeliveryConflict, false)
+		failure.Code, failure.Retryable = localcapture.DeliveryConflict, false
 	case "VALIDATION_FAILED", "VALIDATION_ERROR", "PROJECT_NOT_FOUND", "RECORD_TYPE_DISABLED", "FORBIDDEN":
-		return localcaptureFailure(localcapture.DeliveryServerRejected, false)
-	default:
-		return localcaptureFailure(localcapture.DeliveryConnectivity, true)
+		failure.Code, failure.Retryable = localcapture.DeliveryServerRejected, false
 	}
+	return failure
+}
+
+// failureCause names the concrete cause of err for diagnosis. The message is
+// fixed text plus at most a numeric HTTP status or an allowlisted server code,
+// so it never carries the server address, upstream text or credentials.
+func failureCause(err error) (localcapture.FailureKind, string) {
+	var signing *scratchpad.LocalSigningError
+	var dns *net.DNSError
+	var certVerify *tls.CertificateVerificationError
+	var unknownAuthority x509.UnknownAuthorityError
+	var hostname x509.HostnameError
+	var invalidCert x509.CertificateInvalidError
+	var recordHeader tls.RecordHeaderError
+	var alert tls.AlertError
+	var netErr net.Error
+	var opErr *net.OpError
+	var status *scratchpad.HTTPStatusError
+	var api *scratchpad.APIError
+	switch {
+	case errors.As(err, &signing):
+		return localcapture.FailureSigning, "local SSH key or agent could not sign; unlock the agent or key"
+	case errors.As(err, &dns):
+		return localcapture.FailureDNS, "server name lookup failed"
+	case errors.As(err, &certVerify), errors.As(err, &unknownAuthority), errors.As(err, &hostname),
+		errors.As(err, &invalidCert), errors.As(err, &recordHeader), errors.As(err, &alert):
+		return localcapture.FailureTLS, "TLS handshake or certificate check failed"
+	case errors.Is(err, context.DeadlineExceeded), errors.As(err, &netErr) && netErr.Timeout():
+		return localcapture.FailureTimeout, "request timed out"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return localcapture.FailureRefused, "connection refused"
+	case errors.As(err, &opErr):
+		return localcapture.FailureNetwork, "network error"
+	case errors.As(err, &status):
+		return localcapture.FailureHTTP, fmt.Sprintf("server returned HTTP %d", status.Status)
+	case errors.As(err, &api):
+		switch api.Code {
+		case "AUTH_REQUIRED", "AUTH_INVALID", "AUTH_CHALLENGE_EXPIRED", "AUTH_CHALLENGE_USED":
+			return localcapture.FailureAuth, "server rejected authentication (" + api.Code + ")"
+		case "VALIDATION_FAILED", "VALIDATION_ERROR", "PROJECT_NOT_FOUND", "RECORD_TYPE_DISABLED", "FORBIDDEN":
+			return localcapture.FailureRejected, "server rejected the capture (" + api.Code + ")"
+		case "CONFLICT":
+			return localcapture.FailureConflict, "server reported a conflict (CONFLICT)"
+		case "SERVER_INCOMPATIBLE":
+			return localcapture.FailureIncompatible, "server is incompatible"
+		case "PROJECT_IDENTITY_REQUIRED":
+			return localcapture.FailureProject, "project could not be resolved"
+		}
+		if api.Status != 0 {
+			return localcapture.FailureHTTP, fmt.Sprintf("server returned HTTP %d", api.Status)
+		}
+	}
+	return localcapture.FailureOther, "request failed"
 }
 
 func localcaptureFailure(code localcapture.DeliveryCode, retryable bool) error {
