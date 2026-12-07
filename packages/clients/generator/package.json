@@ -7,6 +7,6 @@
     "typescript": "5.9.3"
   },
   "scripts": {
-    "build": "node ../../../scripts/generate-clients.mjs --check"
+    "build": "bun ../../../scripts/generate-clients.mjs --check"
   }
 }

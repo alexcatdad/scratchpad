@@ -18,7 +18,7 @@ sharing an address share anonymous allowances. Missing transport metadata uses
 a conservative shared unknown-client allowance; authenticated and setup flows
 still use their own proven identities. Allowances reset on process restart.
 
-Use Node from `.node-version`, the exact Go patch in `mcp/go.mod`, and synthetic
+Use bun 1.4.5, the exact Go patch in `mcp/go.mod`, and synthetic
 test data only.
 
 1. Run focused WebAuthn, MCP abuse and GitHub access tests with

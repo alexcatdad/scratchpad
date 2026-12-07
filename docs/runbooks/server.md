@@ -1,6 +1,6 @@
 # Server development and operation
 
-The application server uses Go, SQLite or PostgreSQL, WebAuthn and the system `ssh-keygen` verifier. The binary embeds the React dashboard as static files; Node 24 is needed only to build and test. Run commands from the repository root unless stated otherwise.
+The application server uses Go, SQLite or PostgreSQL, WebAuthn and the system `ssh-keygen` verifier. The binary embeds the React dashboard as static files; bun is needed only to build and test. Run commands from the repository root unless stated otherwise.
 
 1. Install the pinned workspace dependencies with `bun install --frozen-lockfile`.
 2. Set `SCRATCHPAD_DATABASE_PATH` to persistent storage and `SCRATCHPAD_PUBLIC_URL` to the browser origin. HTTP is allowed only on localhost; remote deployments require HTTPS.

@@ -1,6 +1,6 @@
 # The dashboard as static files (index.html and hashed assets). It is a build
 # input of the server package, which embeds it; nothing runs it at runtime.
-{ lib, stdenvNoCC, callPackage, bun, nodejs_24 }:
+{ lib, stdenvNoCC, callPackage }:
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "scratchpad-dashboard";
@@ -13,7 +13,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
       in !(builtins.elem name [ "node_modules" "dist" "backend" ".git" "test-results" ]);
   };
 
-  nativeBuildInputs = [ bun nodejs_24 ];
+  nativeBuildInputs = [ (callPackage ./bun-node.nix { }) ];
   dontConfigure = true;
 
   passthru.nodeModules = callPackage ./node-modules.nix { };

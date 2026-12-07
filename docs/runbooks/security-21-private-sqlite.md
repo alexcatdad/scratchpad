@@ -12,11 +12,11 @@ Existing unsafe storage is refused before SQLite opens it; startup does not sile
 Verify using synthetic isolated data:
 
 ```sh
-fnm exec --using=24.21.0 bun run --filter @scratchpad/web test -- src/server/sqlite-permissions.test.ts src/server/readiness.test.ts src/server/imports.test.ts
-fnm exec --using=24.21.0 bun run lint
-fnm exec --using=24.21.0 bun run typecheck
-fnm exec --using=24.21.0 bun run test
-fnm exec --using=24.21.0 bun run build
+bun run --filter @scratchpad/web test -- src/server/sqlite-permissions.test.ts src/server/readiness.test.ts src/server/imports.test.ts
+bun run lint
+bun run typecheck
+bun run test
+bun run build
 ```
 
 Canonical Linux CI additionally runs the filesystem probe as `nobody`: a public synthetic control must be readable while live database/companions and backup are denied. macOS checks an actual extended ACL. These checks establish local storage boundaries, not deployed acceptance or evidence of compromise.

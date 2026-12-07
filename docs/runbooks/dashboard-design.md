@@ -17,7 +17,7 @@ presentation default, independent of the system appearance setting.
 
 ## Local verification
 
-Use the Node version in `.node-version` from the repository root:
+Use bun 1.4.5 from the repository root:
 
 ```sh
 bun run lint

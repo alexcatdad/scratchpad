@@ -60,7 +60,7 @@ From the repository root, after dependency installation:
 
 ```sh
 bun run build
-bunx playwright install chromium
+bun --bun playwright install chromium
 bun run test:e2e
 ```
 

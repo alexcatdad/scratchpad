@@ -4,7 +4,7 @@ Issue [#36](https://github.com/alexcatdad/scratchpad/issues/36) requires a measu
 
 ## Disposable verification
 
-Use the repository's Node version and pinned dependencies. Build the current web application, then run:
+Use bun 1.4.5 and pinned dependencies. Build the current web application, then run:
 
 ```sh
 bun run --filter @scratchpad/web build

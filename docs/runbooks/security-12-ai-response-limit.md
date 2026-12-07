@@ -7,7 +7,7 @@ is cancelled; the caller receives a safe `AI_UNAVAILABLE` error without provider
 content or credentials. Exactly 8 MiB is permitted. Fetch decompression happens
 before the reader; compressed Content-Length is not a trusted size bound.
 
-Use Node from `.node-version` and the exact patched Go requirement in
+Use bun 1.4.5 and the exact patched Go requirement in
 `mcp/go.mod`. Synthetic fixtures cover oversized streams, early cancellation,
 missing Content-Length, split multibyte sequences, the exact byte boundary, and
 real gzip HTTP responses. The independent Go patch prerequisite resolves the

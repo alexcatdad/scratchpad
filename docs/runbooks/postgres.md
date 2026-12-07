@@ -86,7 +86,7 @@ Build the production application and run the actual browser/stdio MCP workflow a
 bun run --filter @scratchpad/web build
 docker exec scratchpad-postgres-test createdb -U postgres scratchpad_browser_test
 SCRATCHPAD_E2E_DATABASE_URL=postgresql://postgres:scratchpad-test-only@127.0.0.1:55432/scratchpad_browser_test \
-  bunx playwright test tests/workflow.spec.ts
+  bun --bun playwright test tests/workflow.spec.ts
 ```
 
 That workflow verifies owner passkey enrollment, capture/retrieval/curation, SSH enrollment, real Go stdio MCP and restart persistence. It also exercises the five optional AI tools against a clearly synthetic OpenAI-compatible provider with default checkout scope, explicit cross-project consent, source citations and private document generation. PostgreSQL mode uses process restart; SQLite Docker mode additionally exercises volume snapshot restore.

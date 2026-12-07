@@ -94,7 +94,7 @@ refresh failures. Repeat restart behavior for SQLite and PostgreSQL as supported
 by the harness. Never send synthetic keys to real GitHub or write test captures
 to the owner's live instance.
 
-Run docs validation from the repository with its pinned Node runtime:
+Run docs validation from the repository with bun 1.4.5:
 
 ```sh
 bun run --filter @scratchpad/docs check

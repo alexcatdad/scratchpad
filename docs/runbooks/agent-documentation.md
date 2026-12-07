@@ -26,7 +26,7 @@ documentation; they do not configure an MCP client or grant access to memory.
 
 ## Build and verify
 
-Use the Node version pinned in `.node-version`, from the repository root:
+Use bun 1.4.5, from the repository root:
 
 ```sh
 bun run --filter @scratchpad/docs check

@@ -3,9 +3,9 @@
 Issue #10 keeps private SQLite state behind the API even when a developer
 deliberately exposes Vite beyond loopback.
 
-Use the Node version in `.node-version` and the existing installed dependencies.
+Use bun 1.4.5 and the existing installed dependencies.
 
-1. Run `node --test scripts/development-security.test.mjs` to start disposable
+1. Run `bun test ./scripts/development-security.test.mjs` to start disposable
    Vite instances and check loopback defaults, explicit wider binding, ordinary
    assets, and denied synthetic database, companion and secret files.
 2. Run `bun run typecheck` and `bun run lint`.
