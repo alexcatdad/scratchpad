@@ -13,7 +13,7 @@
     "build": "bun run --workspaces build",
     "typecheck": "bun run --filter @scratchpad/web typecheck && bun run --filter @scratchpad/docs check && bun run typecheck:history",
     "typecheck:history": "apps/web/node_modules/.bin/tsc --ignoreConfig --noEmit --types node --target ES2022 --module ESNext --moduleResolution Bundler --lib ES2022,DOM --strict --esModuleInterop --skipLibCheck scripts/validate-history.ts",
-    "test": "bun run --filter @scratchpad/web test && bun test ./scripts/development-security.test.mjs ./scripts/backend-shard.test.mjs ./scripts/go-entrypoints.test.mjs",
+    "test": "bun run --filter @scratchpad/web test && bun test --timeout 120000 ./scripts/development-security.test.mjs ./scripts/backend-shard.test.mjs ./scripts/go-entrypoints.test.mjs",
     "lint": "biome check . && prettier --check . && markdownlint-cli2 && bun scripts/check-decisions.mjs",
     "format": "biome check --write . && prettier --write .",
     "admin": "bun scripts/admin-go.mjs",

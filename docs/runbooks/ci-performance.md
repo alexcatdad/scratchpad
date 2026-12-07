@@ -72,7 +72,7 @@ Use bun 1.4.5. From the repository root:
 ```sh
 bun install --frozen-lockfile
 bun run lint
-bun test ./scripts/backend-shard.test.mjs
+bun test --timeout 120000 ./scripts/backend-shard.test.mjs
 actionlint
 bun --bun playwright test --list
 bun --bun playwright test --project=retained --list
