@@ -44,8 +44,8 @@ Capture the installed client's actual UI using the authorized computer-use tools
 ## Documentation checks
 
 ```sh
-bunx prettier --check apps/docs/src/content/docs/guides/agents.md apps/docs/src/content/docs/guides/codex.md apps/docs/src/content/docs/guides/chatgpt.md mcp/README.md docs/runbooks/client-connections.md
-bunx markdownlint-cli2 apps/docs/src/content/docs/guides/agents.md apps/docs/src/content/docs/guides/codex.md apps/docs/src/content/docs/guides/chatgpt.md mcp/README.md docs/runbooks/client-connections.md
+bunx --bun prettier --check apps/docs/src/content/docs/guides/agents.md apps/docs/src/content/docs/guides/codex.md apps/docs/src/content/docs/guides/chatgpt.md mcp/README.md docs/runbooks/client-connections.md
+bunx --bun markdownlint-cli2 apps/docs/src/content/docs/guides/agents.md apps/docs/src/content/docs/guides/codex.md apps/docs/src/content/docs/guides/chatgpt.md mcp/README.md docs/runbooks/client-connections.md
 bun run --filter @scratchpad/docs check
 bun run --filter @scratchpad/docs build
 ```

@@ -3,7 +3,7 @@
 Issue #15 is independently based on main. Use a trusted installed Git 2.36 or later and Go 1.27.2.
 
 1. From mcp, run go test -race ./..., go vet ./... and go build ./cmd/scratchpad-mcp. Remove the resulting local binary after checking it; never commit it.
-2. From the repository root, run bun run lint, bun run typecheck and bun run build with Node 24.21.0.
+2. From the repository root, run bun run lint, bun run typecheck and bun run build with bun 1.4.5.
 3. Run the focused TestScopedToolsDoNotExecuteCheckoutHelpers and TestDiscoveryGitVersionBoundary tests. They use disposable repositories, local submodules and harmless marker hooks, with positive controls proving the hooks are executable. Real MCP context, search, capture, history and scoped AI calls must not create the markers. Worktree and explicit project-ID capture provenance remain correct.
 
 Every Git provenance invocation overrides core.fsmonitor=false, submodule.recurse=false and status.submoduleSummary=false. Status additionally uses --ignore-submodules=all and --untracked-files=normal, reporting untracked directories without enumerating every contained file. Before status, discovery reads configured filter names and disables their clean, smudge and process commands, including required filters. It never executes or reports configured command values. A separate cached diff retains parent staged changes, including gitlinks, without inspecting child checkouts or using external diff/textconv helpers. Parent tracked/untracked changes still mark the checkout dirty; nested submodule worktree changes do not. The trusted Git executable and process environment remain operator-owned.

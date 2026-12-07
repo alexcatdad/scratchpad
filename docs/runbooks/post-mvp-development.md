@@ -7,7 +7,7 @@ Implement and verify the complete remaining product described in [the verificati
 ## Implementation procedure
 
 1. Inspect `git status`, active branch and current remote revision. Coordinate file ownership before parallel work. Preserve unrelated changes and the selected local models in [local AI verification](local-ai.md).
-2. Verify current stable dependency releases from their official registries/documentation before adding dependencies; pin exact versions. Use the configured latest Node 24 LTS patch in canonical builds.
+2. Verify current stable dependency releases from their official registries/documentation before adding dependencies; pin exact versions. Use bun 1.4.5 in canonical builds.
 3. Implement PostgreSQL persistence and full-text parity behind the existing central API boundary. Add versioned migrations without silently repairing unsupported/incomplete databases. Preserve synchronous transaction semantics or explicitly adapt callers so no unawaited mutation can escape a transaction.
 4. Implement database-backed settings, jobs/leases, derived artifacts and rebuildable embeddings. Keep secrets out of API responses, logs, audit snapshots and knowledge exports. Worker claims and record retries must work under concurrent processes.
 5. Add OpenAI-compatible generation and embeddings. Use `qwen/qwen3.8-27b` for completion and `text-embedding-qwen3-embedding-4b` for embeddings. Their names are configurable; keep each embedding's actual model and dimension identity. From Docker, the selected LM Studio endpoint is `http://host.docker.internal:1234/v1`.

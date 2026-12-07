@@ -13,11 +13,11 @@ Native archives preserve dependencies and reject invalid known dependency schema
 ## Verification
 
 ```sh
-fnm exec --using=24.21.0 bun run --filter @scratchpad/web test src/server/ai.test.ts
-fnm exec --using=24.21.0 bun run lint
-fnm exec --using=24.21.0 bun run typecheck
-fnm exec --using=24.21.0 bun run test
-fnm exec --using=24.21.0 bun run build
+bun run --filter @scratchpad/web test src/server/ai.test.ts
+bun run lint
+bun run typecheck
+bun run test
+bun run build
 ```
 
 Synthetic public regressions reproduced A-only retrieval of A+B output and access to artifacts with unknown legacy inputs. Tests cover supplied uncited records, metadata-only inputs, forged model dependencies, both forms of consent revocation, accepted cross-project projections, curated/native round trips, invalid archive rollback and legacy fail-closed access. Real provider connectivity is covered by the existing synthetic local server deadline test; no private sources or provider credentials are used.

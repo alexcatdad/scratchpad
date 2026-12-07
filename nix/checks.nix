@@ -25,7 +25,7 @@ let
       inherit src modRoot vendorHash;
 
       nativeBuildInputs = [ pkgs.golangci-lint ];
-      nativeCheckInputs = with pkgs; [ git openssh nodejs_24 ]
+      nativeCheckInputs = with pkgs; [ git openssh ]
         ++ lib.optionals stdenv.hostPlatform.isLinux [ procps ];
 
       # Lint in the build phase: gofmt, go vet and golangci-lint.
@@ -93,7 +93,7 @@ in
     env.GOTOOLCHAIN = "local";
 
     # The prebuilt biome binary expects a standard Linux loader.
-    nativeBuildInputs = [ pkgs.bun pkgs.nodejs_24 pkgs.go_1_27 ]
+    nativeBuildInputs = [ (pkgs.callPackage ./bun-node.nix { }) pkgs.go_1_27 ]
       ++ lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.autoPatchelfHook ];
     buildInputs = lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.stdenv.cc.cc.lib ];
     dontConfigure = true;

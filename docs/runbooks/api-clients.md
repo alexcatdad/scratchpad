@@ -13,7 +13,7 @@ configured `Origin` for mutations. Never put tokens in source control.
 
 ## Generate, check and test
 
-From the repository root, with Node 24 or later, Go 1.25 or later and OpenSSH:
+From the repository root, with bun 1.4.5, Go 1.25 or later and OpenSSH:
 
 ```sh
 bun install --frozen-lockfile
@@ -52,7 +52,7 @@ TEST_POSTGRES_URL=postgres://scratchpad:scratchpad-test@127.0.0.1:5432/scratchpa
   go -C backend test -race -count=1 -run '^TestGeneratedClientsCallAuthenticatedGoBackend$' -v .
 ```
 
-Run with the project Node 24 runtime and installed dependencies. Without the
+Run with bun 1.4.5 and installed dependencies. Without the
 disposable PostgreSQL connection, its engine case explicitly skips. `bun run sdk:test`
 uses the SQLite case; the command above adds PostgreSQL when the test database is
 available.

@@ -19,11 +19,11 @@ docker --context LOCAL_CONTEXT build --target go-runtime -t scratchpad-go:local 
 TEST_DOCKER_CONTEXT=LOCAL_CONTEXT bash scripts/build-rollback-fixture.sh scratchpad-retained:local
 TEST_DOCKER_CONTEXT=LOCAL_CONTEXT TEST_GO_IMAGE=scratchpad-go:local \
 TEST_RETAINED_IMAGE=scratchpad-retained:local \
-  bunx playwright test tests/go-container.spec.ts
+  bun --bun playwright test tests/go-container.spec.ts
 ```
 
-Use the project's Node version and installed dependencies for the browser test.
-The build has three stages. A pinned Node 24.21.0 stage builds the dashboard to
+Use bun 1.4.5 and installed dependencies for the browser test.
+The build has three stages. A pinned bun 1.4.5 stage builds the dashboard to
 static files; a stage with the backend's pinned Go 1.27.3 toolchain, verified
 against the [official stable download listing](https://go.dev/dl/), compiles
 the server with those files embedded and fails if `index.html` is missing; the
@@ -71,7 +71,7 @@ CLI migration, then checks the dashboard document and asset headers, caching,
 `404` for every other path, the access log and a clean shutdown:
 
 ```sh
-bunx playwright test tests/go-runtime.spec.ts
+bun --bun playwright test tests/go-runtime.spec.ts
 ```
 
 The image workflow creates only randomly named test containers and volumes in

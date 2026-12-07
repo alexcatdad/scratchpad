@@ -2,7 +2,7 @@
 
 Issue #14 is independently based on main. No provider settings or deployment are changed by these checks.
 
-1. Use Node 24.21.0 and Go 1.27.2. Run bun run test, bun run lint, bun run typecheck and bun run build.
+1. Use bun 1.4.5 and Go 1.27.2. Run bun run test, bun run lint, bun run typecheck and bun run build.
 2. Run bun run test:e2e to verify ordinary private AI settings, analysis, semantic search and document generation.
 3. The PostgreSQL CI job runs postgres.test.ts using its disposable test database. It verifies persisted dispatch generations and fencing across two service/store instances. No live owner database is needed.
 

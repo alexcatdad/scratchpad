@@ -7,7 +7,7 @@ Use this optional procedure to examine import fidelity and retrieval against ope
 Install the pinned workspace dependencies first. Supply the two actual JSONL paths and, optionally, the technical project's Git checkout:
 
 ```sh
-node --import tsx scripts/validate-history.ts \
+bun scripts/validate-history.ts \
   --usb-log /absolute/path/to/technical/decisions.jsonl \
   --asource-log /absolute/path/to/stakeholder/decisions.jsonl \
   --usb-repo /absolute/path/to/technical/repository

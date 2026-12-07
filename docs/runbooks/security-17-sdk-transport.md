@@ -2,7 +2,7 @@
 
 Issue #17 is independently based on main. No live credentials or network endpoints are used by security fixtures.
 
-1. Use Node 24.21.0 and Go 1.27.2. Run bun run test, bun run lint, bun run typecheck and bun run build.
+1. Use bun 1.4.5 and Go 1.27.2. Run bun run test, bun run lint, bun run typecheck and bun run build.
 2. Run bun run sdk:check and bun run sdk:test for generated contract consistency and actual authenticated API integration.
 3. Run go test -race ./... from packages/clients/go. Synthetic origin matrices cover HTTPS, supported loopback forms, misleading host suffixes, mapped IPv6, malformed schemes and embedded credentials. Go redirect tests use disposable HTTP/TLS servers and verify the destination receives no request; TypeScript verifies the actual Request redirect policy.
 

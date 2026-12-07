@@ -1,2 +1,6 @@
 [install]
 exact = true
+
+# Run package scripts and `#!/usr/bin/env node` tools on Bun; Node is not used.
+[run]
+bun = true

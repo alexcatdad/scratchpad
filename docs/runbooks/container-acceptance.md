@@ -4,16 +4,16 @@ This is the production-image acceptance path for owner enrollment, browser opera
 
 ## Run
 
-Requirements: Docker, Node.js, bun dependencies, Go, Git, OpenSSH, and Playwright Chromium. Port `3100` must be available. From the repository root:
+Requirements: Docker, bun 1.4.5 and its dependencies, Go, Git, OpenSSH, and Playwright Chromium. Port `3100` must be available. From the repository root:
 
 ```sh
 bun install --frozen-lockfile
-bunx playwright install chromium
+bun --bun playwright install chromium
 docker build -t scratchpad:ci .
 SCRATCHPAD_E2E_DOCKER=1 bun run test:e2e
 ```
 
-Linux CI installs browser system libraries with `bunx playwright install --with-deps chromium`. An alternative prebuilt image may be selected with `SCRATCHPAD_E2E_IMAGE`; the test never builds or pulls an image implicitly.
+Linux CI installs browser system libraries with `bun --bun playwright install --with-deps chromium`. An alternative prebuilt image may be selected with `SCRATCHPAD_E2E_IMAGE`; the test never builds or pulls an image implicitly.
 
 The default `bun run test:e2e` still uses the locally built production server with a temporary host SQLite database and a normal restart. Run `bun run build` first for that mode.
 

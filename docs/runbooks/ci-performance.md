@@ -67,17 +67,17 @@ It also checks invalid shard rejection and test failure propagation.
 
 ## Verification and measurement
 
-Use the pinned Node version through fnm. From the repository root:
+Use bun 1.4.5. From the repository root:
 
 ```sh
-fnm exec --using "$(cat .node-version)" bun install --frozen-lockfile
-fnm exec --using "$(cat .node-version)" bun run lint
-fnm exec --using "$(cat .node-version)" node --test scripts/backend-shard.test.mjs
+bun install --frozen-lockfile
+bun run lint
+bun test --timeout 120000 ./scripts/backend-shard.test.mjs
 actionlint
-fnm exec --using "$(cat .node-version)" bunx playwright test --list
-fnm exec --using "$(cat .node-version)" bunx playwright test --project=retained --list
-fnm exec --using "$(cat .node-version)" bunx playwright test --project=go-native --list
-fnm exec --using "$(cat .node-version)" bunx playwright test --project=go-container --list
+bun --bun playwright test --list
+bun --bun playwright test --project=retained --list
+bun --bun playwright test --project=go-native --list
+bun --bun playwright test --project=go-container --list
 ```
 
 Compare file and test-title inventories before and after the split. Preserve

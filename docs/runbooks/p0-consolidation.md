@@ -37,7 +37,7 @@ the listed merge order. Production cutover is a separately authorized operation.
 
 ## Verification procedure
 
-Use the existing pinned Node and Go versions and locked dependencies. Select
+Use bun 1.4.5, the existing pinned Go version and locked dependencies. Select
 an explicit Docker context before any container work. Never use production
 credentials or databases for tests. PostgreSQL fixtures create/drop only their
 own random databases; container fixtures must remove owned containers/volumes.
@@ -55,7 +55,7 @@ go -C backend vet ./...
 bun run test:backend
 go -C mcp vet ./...
 go -C mcp test -race ./...
-bunx playwright test --project=go-native
+bun --bun playwright test --project=go-native
 ```
 
 Supply `TEST_POSTGRES_URL` only for a disposable administrator database with

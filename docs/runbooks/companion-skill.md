@@ -143,7 +143,7 @@ is a separate follow-up, not required to evaluate the skill.
 5. Verify installation/discovery in the target client separately from Markdown
    validation. Do not use private live captures as synthetic test fixtures.
 
-Use the pinned Node version from `.node-version` and existing dependencies:
+Use bun 1.4.5 and existing dependencies:
 
 ```sh
 bun install --frozen-lockfile

@@ -2,7 +2,7 @@
 
 Issue #16 is independently based on main. No deployed records are rewritten by this change.
 
-1. Use Node 24.21.0 and Go 1.27.2. Run bun run test, bun run lint, bun run typecheck and bun run build.
+1. Use bun 1.4.5 and Go 1.27.2. Run bun run test, bun run lint, bun run typecheck and bun run build.
 2. Run bun run test:e2e for the browser workflows. The opaque-ids browser test serves synthetic API responses containing a malformed stored suggestion ID, clicks the actual displayed Reject and verifies no write request is sent.
 3. The real API regression verifies atomic native-import rejection, legacy colon-ID reachability, metadata optimistic concurrency, and native import/export round trips.
 

@@ -19,10 +19,10 @@ lms ps
 lms load text-embedding-qwen3-embedding-4b --identifier text-embedding-qwen3-embedding-4b --context-length 8192 --yes
 ```
 
-Verify through the running application container using only synthetic text:
+The application image contains no JavaScript runtime, so verify from a disposable Bun container, which reaches `host.docker.internal` the same way, using only synthetic text:
 
 ```sh
-docker compose -p scratchpad-local -f ~/.local/share/scratchpad/compose.yaml exec -T scratchpad node - <<'JS'
+docker run --rm -i oven/bun:1.4.5-slim bun run - <<'JS'
 const response = await fetch('http://host.docker.internal:1234/v1/embeddings', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
@@ -74,7 +74,7 @@ Build the disposable image before running the authenticated real-provider fixtur
 
 ```sh
 docker build -t scratchpad:ci .
-SCRATCHPAD_REAL_AI=1 SCRATCHPAD_E2E_DOCKER=1 bunx playwright test tests/real-ai.spec.ts --workers=1
+SCRATCHPAD_REAL_AI=1 SCRATCHPAD_E2E_DOCKER=1 bun --bun playwright test tests/real-ai.spec.ts --workers=1
 ```
 
 The fixture owns its container, volume, synthetic records and passkey. It checks persisted embeddings, semantic retrieval, analysis provenance and a private handoff. Allow slow local generation to finish; inspect the terminal job result before rerunning. Model requests and HTTP transport both need to honor the configured timeout.
@@ -82,7 +82,7 @@ The fixture owns its container, volume, synthetic records and passkey. It checks
 After a complete run has already verified actual analysis, rerun embeddings, semantic retrieval and the private handoff without regenerating analysis:
 
 ```sh
-SCRATCHPAD_REAL_AI=1 SCRATCHPAD_REAL_AI_EXPORT_ONLY=1 SCRATCHPAD_E2E_DOCKER=1 SCRATCHPAD_E2E_IMAGE=scratchpad:ci bunx playwright test tests/real-ai.spec.ts --workers=1
+SCRATCHPAD_REAL_AI=1 SCRATCHPAD_REAL_AI_EXPORT_ONLY=1 SCRATCHPAD_E2E_DOCKER=1 SCRATCHPAD_E2E_IMAGE=scratchpad:ci bun --bun playwright test tests/real-ai.spec.ts --workers=1
 ```
 
 This mode uses a fresh disposable container and synthetic sources. It does not claim fresh analysis acceptance. Node HTTP transport must allow the configured model deadline; the default dispatcher previously cancelled headers at 300 seconds despite a 600-second request setting. The application now supplies an explicit dispatcher and closes it on completion or abort.
@@ -90,7 +90,7 @@ This mode uses a fresh disposable container and synthetic sources. It does not c
 If the selected model reaches its configured deadline under memory pressure, preserve the diagnosis and adjust the existing provider timeout explicitly instead of silently truncating documents. The real fixture accepts a bounded timeout override:
 
 ```sh
-SCRATCHPAD_REAL_AI=1 SCRATCHPAD_REAL_AI_EXPORT_ONLY=1 SCRATCHPAD_REAL_AI_TIMEOUT_SECONDS=1800 SCRATCHPAD_E2E_DOCKER=1 bunx playwright test tests/real-ai.spec.ts --workers=1
+SCRATCHPAD_REAL_AI=1 SCRATCHPAD_REAL_AI_EXPORT_ONLY=1 SCRATCHPAD_REAL_AI_TIMEOUT_SECONDS=1800 SCRATCHPAD_E2E_DOCKER=1 bun --bun playwright test tests/real-ai.spec.ts --workers=1
 ```
 
 The application accepts 5–3,600 seconds and keeps the default at 600. Worker leases remain longer than the configured request deadline. An override is not a passing result: inspect completed Markdown, provenance and immutable source comparisons.
