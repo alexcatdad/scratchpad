@@ -10,7 +10,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -18,19 +17,14 @@ import (
 
 func retainedTypeScriptAPI(t *testing.T, databaseURL string, readyStatus int) string {
 	t.Helper()
-	version, err := exec.Command("node", "--version").Output()
-	if err != nil || !strings.HasPrefix(string(version), "v24.") {
-		t.Fatal("the retained API restore fixture requires project Node 24 and bun install")
+	if _, err := exec.LookPath("bun"); err != nil {
+		t.Fatal("the retained API restore fixture requires bun and bun install")
 	}
 	root, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
 	apiURL := historicalAPIURL(t)
-	loader := filepath.Join(root, "node_modules", "tsx", "dist", "cli.mjs")
-	if _, err = os.Stat(loader); err != nil {
-		t.Fatal("bun install is required for retained TypeScript rollback verification")
-	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +32,7 @@ func retainedTypeScriptAPI(t *testing.T, databaseURL string, readyStatus int) st
 	address := listener.Addr().String()
 	listener.Close()
 	origin := "http://" + address
-	cmd := exec.Command("node", "--import", "tsx", filepath.Join(root, "tests", "typescript-api-fixture.ts"))
+	cmd := exec.Command("bun", filepath.Join(root, "tests", "typescript-api-fixture.ts"))
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "SCRATCHPAD_DATABASE_URL="+databaseURL, "SCRATCHPAD_PUBLIC_URL="+origin, "SCRATCHPAD_LEGACY_API_MODULE="+apiURL, "SCRATCHPAD_GITHUB_CLIENT_ID=", "SCRATCHPAD_GITHUB_CLIENT_SECRET=")
 	if err = cmd.Start(); err != nil {

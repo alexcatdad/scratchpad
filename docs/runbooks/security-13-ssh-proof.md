@@ -2,7 +2,7 @@
 
 Issue #13 changes both enrollment and machine login to version 2. See the canonical transcript in docs/api.md. No deployment or credential rotation is performed by this change.
 
-1. Use Node 24.21.0 and Go 1.27.2. Run bun run sdk:check and bun run sdk:test.
+1. Use bun 1.4.5 and Go 1.27.2. Run bun run sdk:check and bun run sdk:test.
 2. Run bun run test, bun run lint, bun run typecheck and bun run build.
 3. Run bun run test:e2e for ordinary browser enrollment, MCP login, revocation and restart behavior. Run go test -race ./... from mcp.
 4. Coordinate server, MCP binary and external signing integration upgrades. Request new challenges after upgrade; sign the displayed JSON proof without adding a newline. No nonce-only fallback exists.

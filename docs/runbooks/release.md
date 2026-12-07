@@ -84,8 +84,8 @@ Also required locally: Go Task, Git, Go (the version in `mcp/go.mod`, currently
 1.27.3), `gh`
 authenticated with push access to this repository and to
 `alexcatdad/homebrew-tap`,
-Xcode command-line tools (`codesign`, `notarytool`), Node 24 (see
-[Release](#release)), and the release-tools repository with its tags fetched.
+Xcode command-line tools (`codesign`, `notarytool`), bun 1.4.5, and the
+release-tools repository with its tags fetched.
 `Taskfile.yml` looks for it at `../../../infrastructure/release-tools` relative
 to this checkout (the owner's `alexcatdad/infrastructure/release-tools` layout);
 set `RELTOOL_SRC` to use another path. `task release:*` stops with an error if
@@ -97,9 +97,6 @@ names only.
 ## Release
 
 From a clean checkout of the commit to release, already pushed to GitHub.
-Run the release under Node 24: the SDK integration test in `task check`
-requires a `v24.` runtime, so a newer default Node fails the check step. With
-fnm, prefix each command, for example `fnm exec --using 24 -- task release`.
 
 ```sh
 task release:check     # read-only: next version, signing identity, tools, disk (does not contact GitHub)
@@ -156,12 +153,12 @@ separate outcomes; record each one.
 2. **TypeScript client package.** `scratchpad-api-client-X.Y.Z.tgz` was attached
    to v0.3.0 and is no longer published. The tap updater now ignores assets that
    no formula slot uses, so it could be added to the matrix. It is not a
-   straightforward step yet: the build needs Node 24, `bun install --frozen-lockfile`, a package version
+   straightforward step yet: the build needs `bun install --frozen-lockfile`, a package version
    set per release (`packages/clients/typescript/package.json` is a fixed `0.3.0`
    and the old workflow required it to equal the tag), and `bun pm pack`, and a
    target must own an architecture-neutral file. Decide the owning target (the
    only current one is `darwin-arm64`) and whether the coordinator may require
-   Node, or use a separate release app or npm publication. The Go client module is consumed by Go
+   bun, or use a separate release app or npm publication. The Go client module is consumed by Go
    tag (`packages/clients/go/vX.Y.Z`), which is not created by this tooling; the
    former `verify-released-clients.sh` check is not run by any workflow.
 3. **Native macOS app and cask.** Decided 2026-10-30: releases publish the app

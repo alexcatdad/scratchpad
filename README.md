@@ -101,7 +101,7 @@ For a source checkout, the repository's `docker compose up --build -d` builds th
 
 ## Develop
 
-Use the Node 24 version in `.node-version`, bun 1.4.5, Go 1.27.3, Git and OpenSSH.
+Use bun 1.4.5, Go 1.27.3, Git and OpenSSH.
 
 ```sh
 bun install --frozen-lockfile
@@ -149,7 +149,7 @@ bun run lint
 bun run build
 bun run typecheck
 bun run test
-bunx playwright install chromium
+bun --bun playwright install chromium
 bun run test:e2e
 ```
 

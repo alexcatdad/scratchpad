@@ -31,8 +31,7 @@ func TestPrivateHistoryAcceptance(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 	defer cancel()
-	command := exec.CommandContext(ctx, "node", append([]string{
-		"--import", filepath.Join(root, "node_modules", "tsx", "dist", "loader.mjs"),
+	command := exec.CommandContext(ctx, "bun", append([]string{
 		filepath.Join(root, "scripts", "validate-history.ts"),
 	}, args...)...)
 	command.Dir = root

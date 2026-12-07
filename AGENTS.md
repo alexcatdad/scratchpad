@@ -31,8 +31,9 @@ current authority.
   decision. First-party `alexcatdad/menubar-kit` is allowed, pinned to an exact
   revision.
 - Use maintained dependencies; verify the latest stable version before adding or
-  upgrading one and pin exact versions. Node uses the latest Node 24 LTS patch
-  per the architecture.
+  upgrading one and pin exact versions.
+- Bun is the only JavaScript runtime and package manager; never use or require
+  Node (`bunfig.toml` runs `#!/usr/bin/env node` tools on Bun).
 
 ## Layout
 
@@ -42,7 +43,7 @@ current authority.
 - `macos/` — Swift package: app target, `ScratchpadNative` library, Keychain helper, tests.
 - `apps/web/` — React dashboard: a static Vite and TanStack Router build, written to
   `backend/internal/httpapi/dashboard/dist` and embedded in the Go binary. No
-  Node runs at runtime. `apps/docs/` — documentation site (GitHub Pages).
+  JavaScript runs at runtime. `apps/docs/` — documentation site (GitHub Pages).
 - `packages/clients/` — generated TypeScript and Go HTTP clients.
 - `deploy/`, `nix/`, `flake.nix`, `Dockerfile` — homelab and container deployment.
 - `docs/` — PRD, architecture, API, ADRs and runbooks. `tests/` — Playwright acceptance.
@@ -76,7 +77,7 @@ current authority.
   every push and `task release:check` before releasing.
 - PostgreSQL, pgvector, browser (`bun run test:e2e`) and container acceptance need
   extra services; see `docs/runbooks/development.md`.
-- Toolchain: Go 1.27.3, Swift 6 on Xcode for macOS 26, Task, Node 24 + bun 1.4.5.
+- Toolchain: Go 1.27.3, Swift 6 on Xcode for macOS 26, Task, bun 1.4.5.
 - Multi-command project activities need a runbook under `docs/runbooks/`.
 
 ## Release

@@ -2,12 +2,12 @@
 
 The dashboard is a static single-page app that the Go server embeds and serves
 itself. There is no renderer process and no Node runtime in any deployment;
-Node 24 is needed only to build and test. Browser API requests use the same Go
+bun is needed only to build and test. Browser API requests use the same Go
 origin, including passkey enrollment and GitHub OAuth callbacks.
 
 ## Build and start
 
-Use the project's Node 24 version and installed pinned dependencies. Choose a
+Use bun 1.4.5 and installed pinned dependencies. Choose a
 private data directory and binary destination before running these commands:
 
 ```sh
@@ -83,9 +83,9 @@ remains available. Never set this variable in production.
 
 ```sh
 go -C backend test -race -count=1 -run Dashboard ./...
-bunx playwright test tests/go-runtime.spec.ts tests/go-dashboard.spec.ts
+bun --bun playwright test tests/go-runtime.spec.ts tests/go-dashboard.spec.ts
 TEST_POSTGRES_URL=postgres://scratchpad:scratchpad-test@127.0.0.1:5432/scratchpad_test \
-  bunx playwright test tests/go-dashboard.spec.ts
+  bun --bun playwright test tests/go-dashboard.spec.ts
 ```
 
 The Playwright global setup (`tests/global-setup.ts`) builds the web workspace

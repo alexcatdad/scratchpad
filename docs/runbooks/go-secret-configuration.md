@@ -93,7 +93,7 @@ The real stdio initialization instructions recommend synthetic references such a
 
 ```sh
 bun run test:backend
-bunx playwright test tests/go-passkeys.spec.ts tests/go-github.spec.ts
+bun --bun playwright test tests/go-passkeys.spec.ts tests/go-github.spec.ts
 ```
 
 Supply disposable `TEST_POSTGRES_URL` to include PostgreSQL. HTTP/provider tests cover secret persistence/restart, private SQLite snapshot absence of newly stored plaintext, missing/wrong keys, legacy pending/conversion, projected mounts, tampered ciphertext, lost-token replacement, strict versions/configuration, token-free providers and configuration changes during blocked provider calls. Global settings now control AI enablement atomically with provider configuration, and MCP initialization includes secret-reference guidance. Broader workers, PostgreSQL operational restore and RAG remain issue-36 requirements.

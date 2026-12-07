@@ -1,6 +1,6 @@
 # Development
 
-Use the versions pinned in `.node-version`, `backend/go.mod` and `mcp/go.mod`.
+Use bun 1.4.5 and the versions pinned in `backend/go.mod` and `mcp/go.mod`.
 The Go backend owns application behavior; `apps/web` is the React dashboard, a
 static Vite build that the Go binary embeds, `apps/docs` contains static public documentation, `mcp` contains
 the Go stdio MCP/capture service, and `macos` contains the native app.
@@ -48,7 +48,7 @@ see [the dashboard runbook](go-dashboard.md).
 Run `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build`, generated
 SDK checks, `go -C backend vet ./...`, `bun run test:backend`,
 `go -C mcp vet ./...` and `go -C mcp test -race ./...`. Use the real browser
-workflows with `bunx playwright test --project=go-native`; the Playwright global
+workflows with `bun --bun playwright test --project=go-native`; the Playwright global
 setup builds the dashboard first so each test server embeds it. Configured PostgreSQL
 cases create/drop only their own databases. See [P0 verification](p0-consolidation.md)
 for the full acceptance boundary.

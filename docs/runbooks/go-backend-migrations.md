@@ -123,7 +123,7 @@ sufficient only after proving the previous Go image accepts the current schema.
 ```sh
 go -C backend vet ./...
 bun run test:backend
-bunx playwright test --project=go-native
+bun --bun playwright test --project=go-native
 ```
 
 Supply `TEST_POSTGRES_URL` only for a disposable administrator database; fixtures

@@ -11,11 +11,11 @@ The Node entry point this runbook originally described (`apps/web/server.mjs` wi
 ## Verification
 
 ```sh
-fnm exec --using=24.22.1 bun run lint
-fnm exec --using=24.22.1 bun run typecheck
-fnm exec --using=24.22.1 bun run test
+bun run lint
+bun run typecheck
+bun run test
 go -C backend test ./internal/httpapi/
-fnm exec --using=24.22.1 bunx playwright test tests/go-runtime.spec.ts tests/workflow.spec.ts
+bun --bun playwright test tests/go-runtime.spec.ts tests/workflow.spec.ts
 ```
 
 `tests/go-runtime.spec.ts` requests the dashboard with a private marker and an `authError` value in the query string and asserts that the server log records `"path":"/"` and neither value.
