@@ -73,4 +73,7 @@ Pass `--public-key <file.pub>` to choose among several accepted keys and
 `--agent-socket <path>` for a non-default agent. The capture service must be
 running; the command never starts it. `status` prints
 `{"service": …, "configuration": …}` as JSON; `configuration` appears once one is
-saved.
+saved. When `service.connection.state` is not `connected`, `service.lastError`
+names the cause (for example `timeout`, `dns`, `tls` or `auth`) and when it
+happened. The service log, `~/Library/Application Support/Scratchpad/service.log`,
+holds the history of connection changes and delivery failures.

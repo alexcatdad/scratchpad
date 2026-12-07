@@ -292,6 +292,10 @@ exec cat "$SCRATCHPAD_SYNTHETIC_KEY"
 	if err = waitService(t, exits, first, 5*time.Second); err != nil {
 		t.Fatalf("Stop acknowledgement did not complete service shutdown: %v", err)
 	}
+	serviceLog, err := os.ReadFile(filepath.Join(root, "service.log"))
+	if err != nil || !strings.Contains(string(serviceLog), `msg="service started"`) || !strings.Contains(string(serviceLog), `msg="service stopping"`) || !strings.Contains(string(serviceLog), "Z level=") {
+		t.Fatalf("service log next to the database lacks UTC lifecycle events: %q err=%v", serviceLog, err)
+	}
 
 	ordinary := startSyntheticService(bin, database, socket, helper, keyPath, false, extraEnv...)
 	if err = startTrackedService(t, ordinary); err != nil {

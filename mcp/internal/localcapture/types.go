@@ -282,16 +282,20 @@ type DeliverySummary struct {
 }
 
 type ServiceStatus struct {
-	Lifecycle          Lifecycle        `json:"lifecycle"`
-	Pending            int              `json:"pending"`
-	Blocked            int              `json:"blocked"`
-	Rejected           int              `json:"rejected"`
-	NeedsSelection     int              `json:"needsSelection"`
-	KeyAvailable       bool             `json:"keyAvailable"`
-	StorageAvailable   bool             `json:"storageAvailable"`
-	LastDelivery       *DeliverySummary `json:"lastDelivery,omitempty"`
-	Connection         ConnectionStatus `json:"connection"`
-	QueueSchemaVersion int              `json:"queueSchemaVersion"`
+	Lifecycle        Lifecycle        `json:"lifecycle"`
+	Pending          int              `json:"pending"`
+	Blocked          int              `json:"blocked"`
+	Rejected         int              `json:"rejected"`
+	NeedsSelection   int              `json:"needsSelection"`
+	KeyAvailable     bool             `json:"keyAvailable"`
+	StorageAvailable bool             `json:"storageAvailable"`
+	LastDelivery     *DeliverySummary `json:"lastDelivery,omitempty"`
+	Connection       ConnectionStatus `json:"connection"`
+	// LastError is the most recent remote failure observed since the
+	// configuration last changed. It is held in memory only and stays set
+	// after a later success; its At shows when it happened.
+	LastError          *FailureSummary `json:"lastError,omitempty"`
+	QueueSchemaVersion int             `json:"queueSchemaVersion"`
 	// ServiceVersion and ServiceBuild identify the running service binary so
 	// the app can detect that an upgrade has not restarted it yet.
 	ServiceVersion string `json:"serviceVersion,omitempty"`
@@ -395,15 +399,72 @@ type DeliveryResult struct {
 	ServerRecordedAt string
 }
 
-// DeliveryFailure carries only the classification needed for queue policy;
-// display strings are selected by the service and never copied from upstream.
+// DeliveryFailure carries only the classification needed for queue policy and
+// diagnosis. Message is built only from fixed text, a numeric HTTP status and
+// an allowlisted server error code; it never copies upstream text.
 type DeliveryFailure struct {
 	Code       DeliveryCode
 	Retryable  bool
 	RetryAfter time.Duration
+	Kind       FailureKind
+	Message    string
 }
 
 func (e *DeliveryFailure) Error() string { return string(e.Code) }
+
+// FailureKind names the concrete cause of a remote failure.
+type FailureKind string
+
+const (
+	FailureTimeout      FailureKind = "timeout"
+	FailureDNS          FailureKind = "dns"
+	FailureTLS          FailureKind = "tls"
+	FailureRefused      FailureKind = "refused"
+	FailureNetwork      FailureKind = "network"
+	FailureHTTP         FailureKind = "http"
+	FailureAuth         FailureKind = "auth"
+	FailureRejected     FailureKind = "rejected"
+	FailureConflict     FailureKind = "conflict"
+	FailureIncompatible FailureKind = "incompatible"
+	FailureCredential   FailureKind = "credential"
+	FailureSigning      FailureKind = "signing"
+	FailureProject      FailureKind = "project"
+	FailureOther        FailureKind = "other"
+)
+
+// FailureSummary is the diagnostic form of the last failure in Status.
+type FailureSummary struct {
+	Kind    FailureKind `json:"kind"`
+	Message string      `json:"message"`
+	At      string      `json:"at"`
+}
+
+// failureCause returns the kind and message carried by err, or the default
+// for code when err carries none.
+func failureCause(err error, code DeliveryCode) (FailureKind, string) {
+	var df *DeliveryFailure
+	if errors.As(err, &df) && df.Kind != "" {
+		return df.Kind, df.Message
+	}
+	switch code {
+	case DeliveryConnectivity:
+		return FailureNetwork, "network error"
+	case DeliveryAuthentication:
+		return FailureAuth, "server rejected authentication"
+	case DeliveryCredentialChanged:
+		return FailureCredential, "SSH credential changed"
+	case DeliveryServerIncompatible:
+		return FailureIncompatible, "server is incompatible"
+	case DeliveryServerRejected:
+		return FailureRejected, "server rejected the capture"
+	case DeliveryConflict:
+		return FailureConflict, "server reported a conflict"
+	case DeliveryProjectAmbiguous:
+		return FailureProject, "project could not be resolved"
+	default:
+		return FailureOther, "request failed"
+	}
+}
 
 // Service is the public Go API implemented by Server and Client. Stop persists
 // a state which only the external supervisor may reverse by restarting service.

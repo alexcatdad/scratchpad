@@ -1957,6 +1957,16 @@ without affecting authentication or delivery. The app compares the service
 build with its own bundle version to detect a service that has not been
 restarted after an upgrade.
 
+`status` also adds an optional `lastError {kind, message, at}`: the latest
+remote failure the service observed. `kind` is one of `timeout`, `dns`, `tls`,
+`refused`, `network`, `http`, `auth`, `rejected`, `conflict`, `incompatible`,
+`credential`, `signing`, `project` or `other`. `message` is fixed text chosen
+by the service, with at most a numeric HTTP status or a known server error
+code; it never contains upstream text, URLs or credentials. The field stays set
+after a later success, so compare `at` with `connection.checkedAt`. It is
+cleared when the configuration changes and is not persisted across a service
+restart.
+
 ## Accepted clarification: separate embedding endpoint (2026-11-01)
 
 Completion and embedding models may be served by different OpenAI-compatible

@@ -99,6 +99,16 @@ advertise `clientSavedAt-v1` before central capture. Same identity and content
 replay the original capture; changed content conflicts. Separate intentional
 captures remain separate even when their text matches.
 
+The collector writes a metadata-only diagnostic log, `service.log`, next to its
+database (on macOS `~/Library/Application Support/Scratchpad/`; `--log`
+overrides the path). It records service start and stop, connection-state
+changes, each failed delivery attempt and each delivery, and the loss of local
+storage, each failure with its concrete cause (timeout, DNS, TLS, refused
+connection, HTTP status, authentication, rejection or local signing). It never
+logs the server address, upstream error text, credentials or capture content.
+Repeated health probes log only when the state or cause changes. The file is
+private (0600) and rotates to `service.log.1` at 1 MiB.
+
 The collector replaces credential-shaped values with a `secret://redacted/<kind>`
 reference before the durable local commit, so the queue, receipts and every
 delivery hold only the redacted capture. It checks the title, the confidence

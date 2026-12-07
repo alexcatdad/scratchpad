@@ -21,6 +21,8 @@ claude mcp get scratchpad
 codex mcp get scratchpad
 ```
 
+If `scratchpad status` shows a connection state other than `connected`, read `service.lastError` and the service log, `service.log` next to the capture database, for the cause.
+
 `hooks print` changes no file. `claude mcp get` health-checks the entry it shows. Inspect only the `scratchpad` entry, which from an earlier app version points at a binary that no longer exists; do not publish an unfiltered server list or configuration file, because other entries may contain private URLs or credentials. Distinguish installation from a successful authenticated tool call.
 
 ## Owner connection and verification
