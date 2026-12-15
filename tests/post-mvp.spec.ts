@@ -760,14 +760,62 @@ test("private AI settings, evidence review, semantic search and document downloa
       "AI settings saved. Project participation is controlled separately.",
     ),
   ).toBeVisible();
-  await aiSettings
-    .getByRole("button", { name: "Test saved provider", exact: true })
-    .click();
-  await expect(
-    aiSettings.getByText(
-      "Provider test passed using synthetic text for completion and embeddings.",
-    ),
-  ).toBeVisible();
+  const splitProviders =
+    "embeddingApiKeyConfigured" in (await savedResponse.json());
+  if (splitProviders) {
+    const button = (name: string) =>
+      aiSettings.getByRole("button", { name, exact: true });
+    await button("Test saved LLM").click();
+    await expect(
+      aiSettings.getByText("Connected to synthetic-completion"),
+    ).toBeVisible();
+    await button("Test saved embeddings").click();
+    await expect(
+      aiSettings.getByText("Connected to synthetic-embedding · 3 dimensions"),
+    ).toBeVisible();
+    const endpoint = aiSettings.locator(
+      'pl-input[name="embeddingBaseUrl"] input',
+    );
+    await endpoint.fill(providerUrl);
+    await aiSettings
+      .locator('pl-input[name="embeddingApiKey"] input')
+      .fill("synthetic-embedding-key");
+    const save = async () => {
+      const response = page.waitForResponse(
+        (r) =>
+          r.request().method() === "PATCH" && r.url().endsWith("/ai/settings"),
+      );
+      await button("Save AI settings").click();
+      const result = await response;
+      expect(result.ok()).toBe(true);
+      expect(result.request().postDataJSON()).not.toHaveProperty("apiKey");
+      return result;
+    };
+    const dedicated = await save();
+    expect((await dedicated.json()).embeddingApiKeyConfigured).toBe(true);
+    const clear = aiSettings.getByRole("checkbox", {
+      name: "Clear saved embedding key on save",
+    });
+    await expect(clear).toBeVisible();
+    await endpoint.fill("");
+    await button("Save AI settings").click();
+    await expect(aiSettings.getByRole("alert")).toContainText(
+      "Replace or clear",
+    );
+    await clear.check();
+    const shared = await save();
+    expect(shared.request().postDataJSON().embeddingApiKey).toBe("");
+    await expect(clear).toBeHidden();
+  } else {
+    await aiSettings
+      .getByRole("button", { name: "Test saved provider", exact: true })
+      .click();
+    await expect(
+      aiSettings.getByText(
+        "Provider test passed using synthetic text for completion and embeddings.",
+      ),
+    ).toBeVisible();
+  }
   expect(JSON.stringify(await request(page, "/ai/settings"))).not.toContain(
     "synthetic-secret-key",
   );
@@ -968,7 +1016,10 @@ test("private AI settings, evidence review, semantic search and document downloa
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "AI provider", exact: true }).click();
   await page
-    .getByRole("button", { name: "Test saved provider", exact: true })
+    .getByRole("button", {
+      name: splitProviders ? "Test saved LLM" : "Test saved provider",
+      exact: true,
+    })
     .click();
   await expect(
     page.getByRole("alert").filter({ hasText: /unavailable/i }),
@@ -1026,6 +1077,7 @@ test("private AI settings, evidence review, semantic search and document downloa
   );
   await request(page, "/ai/settings", "PATCH", {
     baseUrl: providerUrl,
+    apiKey: "synthetic-secret-key",
     expectedVersion: providerSettings.version,
   });
   await retry.click();
