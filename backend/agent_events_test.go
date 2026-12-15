@@ -418,6 +418,44 @@ func TestAgentHookEventReachesTheServerThroughTheLocalService(t *testing.T) {
 			projectID := agentEventProject(t, origin, remote, true)
 			workspace, elsewhere := t.TempDir(), t.TempDir()
 			createDisposableGitRepo(t, workspace, remote)
+			// Exercise the product CLI through its own collector socket. A handoff
+			// must survive separate invocations and must not enter project memory.
+			invoke := func(args ...string) map[string]any {
+				t.Helper()
+				cmd := exec.CommandContext(t.Context(), cli, args...)
+				cmd.Dir = workspace
+				cmd.Env = append(os.Environ(), "SCRATCHPAD_SERVICE_SOCKET="+serviceSocket, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null", "HOME="+t.TempDir())
+				data, err := cmd.CombinedOutput()
+				var out map[string]any
+				if err != nil || json.Unmarshal(data, &out) != nil {
+					t.Fatalf("work command %s: %v %s", args[0], err, data)
+				}
+				return out
+			}
+			task := invoke("save-work", "-f", "projectId="+projectID, "-f", "requestId=synthetic-handoff", "-f", "title=Prepare release", "-f", "owner=codex", "-f", "agent=claude-code", "-f", "status=active")
+			if task["outcome"] == "saved_pending" {
+				receipt := task["receipt"].(map[string]any)
+				until := time.Now().Add(10 * time.Second)
+				for time.Now().Before(until) {
+					current := invoke("get-capture-receipt", "-f", "receiptId="+receipt["receiptId"].(string))
+					if current["state"] == "delivered" {
+						break
+					}
+					time.Sleep(100 * time.Millisecond)
+				}
+			} else if task["outcome"] != "delivered" {
+				t.Fatalf("work delivery: %v", task)
+			}
+			brief := invoke("brief")
+			items := brief["work"].(map[string]any)["items"].([]any)
+			if len(items) != 1 || items[0].(map[string]any)["owner"] != "codex" || brief["activityEnabled"] != true {
+				t.Fatalf("unexpected handoff %v", brief)
+			}
+			id := items[0].(map[string]any)["id"].(string)
+			invoke("save-work", "-f", "projectId="+projectID, "-f", "id="+id, "-F", "expectedVersion=1", "-f", "requestId=synthetic-complete", "-f", "agent=codex", "-f", "status=done", "-f", "verification=checked")
+			if len(invoke("list-work", "-f", "id="+id, "-F", "history=true")["items"].([]any)) != 2 {
+				t.Fatal("missing handoff history")
+			}
 			createDisposableGitRepo(t, elsewhere, "https://git.invalid/synthetic/not-opted-in.git")
 			if err := os.WriteFile(filepath.Join(workspace, "AGENTS.md"), []byte("synthetic rules\n"), 0o600); err != nil {
 				t.Fatal(err)

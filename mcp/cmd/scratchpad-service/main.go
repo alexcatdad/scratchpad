@@ -60,7 +60,7 @@ func safeStartupMessage(err error) string {
 }
 
 func run() (err error) {
-	defaultDB, err := defaultDatabasePath()
+	defaultDB, err := localcapture.DefaultDatabasePath()
 	if err != nil {
 		return err
 	}
@@ -196,12 +196,4 @@ func openServiceLog(path, dbPath string) (*slog.Logger, func()) {
 		return a
 	}
 	return slog.New(slog.NewTextHandler(w, &slog.HandlerOptions{ReplaceAttr: utc})), func() { _ = w.Close() }
-}
-
-func defaultDatabasePath() (string, error) {
-	base, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(base, "Scratchpad", "captures.sqlite"), nil
 }

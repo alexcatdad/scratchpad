@@ -21,7 +21,7 @@ enum ReceiptLabels {
     static func tone(_ state: String) -> StatusPresentation.Tone {
         switch state {
         case "delivered": .ok
-        case "pending": .off
+        case "pending", "discarded": .off
         case "needs_selection": .warning
         default: .error
         }
@@ -30,7 +30,7 @@ enum ReceiptLabels {
         receipt.content.map { $0.record.type.replacingOccurrences(of: "_", with: " ").capitalized } ?? "Capture"
     }
     static func title(_ receipt: Receipt) -> String {
-        receipt.content?.record.title ?? (receipt.state == "delivered" ? "Synced capture" : "Capture waiting to sync")
+        receipt.content?.record.title ?? "\(state(receipt.state)) capture"
     }
     static func when(_ timestamp: String) -> String {
         let formatter = ISO8601DateFormatter()

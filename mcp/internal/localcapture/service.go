@@ -136,6 +136,7 @@ func NewRuntime(ctx context.Context, options ServiceOptions) (*Runtime, error) {
 			return nil, err
 		}
 	}
+	r.store.syncStopHint(r.stopped)
 	if r.stopped {
 		r.lifecycle = LifecycleStopped
 	} else {
@@ -227,6 +228,7 @@ func (r *Runtime) worker(ctx context.Context) {
 				break
 			}
 		}
+		r.markStorageFailure(r.deliverWork(ctx))
 		r.deliverAgentEvents(ctx)
 	}
 }
@@ -248,6 +250,9 @@ func (r *Runtime) pruneReceipts() {
 	}
 	if err := r.store.pruneAgentEvents(time.Now()); err != nil {
 		r.markStorageFailure(err)
+	}
+	if _, err := r.store.db.Exec("DELETE FROM work_outbox WHERE state != 'pending' AND next_ns <= ?", time.Now().UnixNano()); err != nil {
+		r.markStorageFailure(ErrStorageFailedSentinel)
 	}
 }
 
@@ -831,6 +836,9 @@ func (r *Runtime) Capture(ctx context.Context, req CaptureRequest) (CaptureOutco
 	defer poll.Stop()
 	for {
 		latest, e := r.LookupReceipt(ctx, receipt.ReceiptID)
+		if e == nil && (latest.State == ReceiptRejected || latest.State == ReceiptDiscarded) {
+			return CaptureOutcome{Outcome: Outcome(latest.State), Receipt: latest}, nil
+		}
 		if e == nil && latest.State == ReceiptDelivered {
 			out := CaptureOutcome{Outcome: OutcomeDelivered, Receipt: latest}
 			var res DeliveryResult
@@ -871,6 +879,20 @@ func latestIfAvailable(latest, fallback Receipt) Receipt {
 }
 
 func (r *Runtime) LookupReceipt(ctx context.Context, id string) (Receipt, error) {
+	if strings.HasPrefix(id, "work_") && len(id) > 32 {
+		r.configMu.RLock()
+		defer r.configMu.RUnlock()
+		c, err := r.store.configuration()
+		if err != nil {
+			return Receipt{}, err
+		}
+		item, err := r.store.lookupWork(id)
+		if err == nil && item.Route != r.store.workRoute(c) {
+			return Receipt{}, ErrReceiptNotFoundSentinel
+		}
+		r.markStorageFailure(err)
+		return item.Receipt, err
+	}
 	_, env, err := r.store.loadReceipt(id)
 	r.markStorageFailure(err)
 	if err != nil {
@@ -884,6 +906,13 @@ func (r *Runtime) LookupReceipt(ctx context.Context, id string) (Receipt, error)
 	return env.Receipt, nil
 }
 func (r *Runtime) ListReceipts(ctx context.Context, q ListReceiptsRequest) (ListReceiptsResponse, error) {
+	if q.WorkProjectID != "" {
+		r.configMu.RLock()
+		defer r.configMu.RUnlock()
+		out, err := r.store.listWork(ctx, q)
+		r.markStorageFailure(err)
+		return out, err
+	}
 	if err := r.store.prune(time.Now()); err != nil {
 		r.markStorageFailure(err)
 		return ListReceiptsResponse{}, err
@@ -893,6 +922,12 @@ func (r *Runtime) ListReceipts(ctx context.Context, q ListReceiptsRequest) (List
 	return out, err
 }
 func (r *Runtime) DiscardReceipt(ctx context.Context, id string) (Receipt, error) {
+	// A worker can already hold a copy of the envelope through authentication,
+	// resolution and upload. Never acknowledge a discard behind that copy.
+	if !r.workMu.TryLock() {
+		return Receipt{}, ErrDiscardNotAllowedSentinel
+	}
+	defer r.workMu.Unlock()
 	out, err := r.store.discard(id)
 	r.markStorageFailure(err)
 	return out, err
@@ -931,6 +966,8 @@ func (r *Runtime) SelectProject(ctx context.Context, q SelectProjectRequest) (Re
 }
 
 func (r *Runtime) Status(ctx context.Context) (ServiceStatus, error) {
+	pendingEvents, heldEvents, eventErr := r.store.agentEventCounts()
+	r.markStorageFailure(eventErr)
 	states, err := r.store.counts()
 	if err != nil {
 		r.markStorageFailure(err)
@@ -959,7 +996,11 @@ func (r *Runtime) Status(ctx context.Context) (ServiceStatus, error) {
 		summary := *r.lastError
 		lastError = &summary
 	}
-	return ServiceStatus{Lifecycle: lifecycle, Pending: states[ReceiptPending], Blocked: states[ReceiptBlocked], Rejected: states[ReceiptRejected], NeedsSelection: states[ReceiptNeedsSelection], KeyAvailable: true, StorageAvailable: r.storageAvailable, LastDelivery: r.lastDelivery, Connection: connection, LastError: lastError, QueueSchemaVersion: QueueSchemaVersion, ServiceVersion: r.version, ServiceBuild: r.build, ServerVersion: r.serverVersion, ServerCommit: r.serverCommit}, nil
+	status := ServiceStatus{Lifecycle: lifecycle, PendingAgentEvents: pendingEvents, HeldAgentEvents: heldEvents, Pending: states[ReceiptPending], Blocked: states[ReceiptBlocked], Rejected: states[ReceiptRejected], NeedsSelection: states[ReceiptNeedsSelection], KeyAvailable: true, StorageAvailable: r.storageAvailable, LastDelivery: r.lastDelivery, Connection: connection, LastError: lastError, QueueSchemaVersion: QueueSchemaVersion, ServiceVersion: r.version, ServiceBuild: r.build, ServerVersion: r.serverVersion, ServerCommit: r.serverCommit}
+	if err := r.store.workStatus(&status); err != nil {
+		status.StorageAvailable = false
+	}
+	return status, nil
 }
 func (r *Runtime) PauseDelivery(ctx context.Context) error {
 	r.mu.Lock()
@@ -1002,6 +1043,7 @@ func (r *Runtime) Stop(ctx context.Context) error {
 		r.mu.Unlock()
 		return err
 	}
+	r.store.syncStopHint(true)
 	r.mu.Unlock()
 	r.intakeMu.Lock()
 	r.intakeMu.Unlock() //nolint:gocritic,staticcheck // barrier: wait for in-flight intake, then release
@@ -1102,6 +1144,7 @@ func (r *Runtime) setConfigurationLocked(c ServiceConfiguration, verified bool) 
 		r.configGeneration++
 	}
 	if previous != c || verified {
+		r.agentEvents = agentEventDelivery{}
 		r.mu.Lock()
 		r.connection = ConnectionStatus{State: ConnectionUnknown}
 		if previous != c {

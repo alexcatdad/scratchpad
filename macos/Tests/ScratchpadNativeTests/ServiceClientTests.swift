@@ -86,6 +86,35 @@ private func reply(_ object: [String: Any]) -> Data {
         ServiceConfiguration(serverURL: "https://memory.test"))
 }
 
+@Test func serviceClientRequestsQueueCounts() throws {
+    let service = try FakeService { id, op in
+        reply([
+            "version": 1, "id": id,
+            "result": [
+                "lifecycle": "running", "pending": 0, "blocked": 0, "rejected": 0, "needsSelection": 0,
+                "keyAvailable": true, "configured": true, "pendingAgentEvents": op == "status_with_events" ? 7 : 0,
+                "heldAgentEvents": 1, "pendingWork": 2, "heldWork": 3, "rejectedWork": 4,
+            ],
+        ])
+    }
+    defer { service.finish() }
+    let status = try ServiceClient(socketPath: service.path).status()
+    #expect(status.configured == true)
+    #expect(status.pendingAgentEvents == 7)
+    #expect(status.heldAgentEvents == 1)
+    #expect(status.pendingWork == 2)
+    #expect(status.heldWork == 3)
+    #expect(status.rejectedWork == 4)
+}
+
+@Test func onlyAuthenticationErrorsSuggestCheckingSSHKeys() {
+    let network = ServiceError(code: "connectivity", message: "Server is unreachable.")
+    #expect(network.errorDescription == network.message)
+    let signIn = ServiceError(code: "authentication", message: "Failed")
+    #expect(signIn.errorDescription?.contains("SSH agent") == true)
+    #expect(signIn.errorDescription?.contains("Unlock") == false)
+}
+
 @Test func serviceClientSurfacesServiceErrors() throws {
     let service = try FakeService { id, _ in
         reply(["version": 1, "id": id, "error": ["code": "CONFLICT", "message": "Already configured."]])

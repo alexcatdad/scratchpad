@@ -9,6 +9,7 @@ import { NavIcon } from "../components/nav-icon";
 import { Projects } from "../components/projects";
 import { type Detail, RecordDetail } from "../components/record-detail";
 import { Settings } from "../components/settings";
+import { Overview, Work } from "../components/work";
 import {
   type About,
   api,
@@ -239,16 +240,22 @@ function Dashboard() {
                 key={project.id}
                 type="button"
                 className={
-                  tab === "Memory" && search.projectId === project.id
+                  (tab === "Work" || tab === "Memory") &&
+                  search.projectId === project.id
                     ? "active"
                     : ""
                 }
                 aria-current={
-                  tab === "Memory" && search.projectId === project.id
+                  (tab === "Work" || tab === "Memory") &&
+                  search.projectId === project.id
                     ? "page"
                     : undefined
                 }
-                onClick={() => applyFilters({ projectId: project.id })}
+                onClick={() =>
+                  tab === "Work"
+                    ? update({ projectId: project.id })
+                    : applyFilters({ projectId: project.id })
+                }
               >
                 <span aria-hidden="true">#</span>
                 {project.name}
@@ -331,7 +338,15 @@ function Dashboard() {
           </>
         ) : null}
         <div hidden={Boolean(recordId)}>
-          {tab === "Projects" ? (
+          {tab === "Work" ? (
+            <Work
+              key={search.projectId ?? ""}
+              projects={projects}
+              projectId={search.projectId ?? ""}
+              onProject={(id) => update({ projectId: id || undefined })}
+              onMemory={(projectId) => applyFilters({ projectId })}
+            />
+          ) : tab === "Projects" ? (
             <Projects
               projects={projects}
               onChanged={() => void loadProjects()}
@@ -382,6 +397,16 @@ function Dashboard() {
                   New record
                 </button>
               </header>
+              {!recordId &&
+                !loading &&
+                !filterNames.some((n) => n !== "projectId" && search[n]) && (
+                  <Overview
+                    key={search.projectId ?? ""}
+                    projectId={search.projectId}
+                    onWork={() => changeTab("Work")}
+                    onInspect={inspect}
+                  />
+                )}
               <MemoryFilters
                 key={`${params}:${projects.map((project) => project.id).join(",")}`}
                 projects={projects}

@@ -90,7 +90,8 @@ proof. The central server never receives client private keys. See
 All eight typed captures enter the collector's private encrypted durable queue
 before acknowledgment. `saved_pending` means local intake with a receipt and no
 invented central ID; `delivered` retains central project/record IDs. Local intake
-works offline, while reads and non-capture operations require the central API.
+works offline. Work edits with an explicit project ID also have an encrypted
+outbox. Project discovery and central reads require a connection.
 There is no direct-server capture fallback when the collector is unavailable.
 
 Delivery remains pinned to the original server, credential fingerprint, request
@@ -125,8 +126,10 @@ by Claude Code and Codex hooks, maps each payload to one neutral event, keeps
 only mistake signals and hands it to the collector, which redacts it, stores it
 encrypted in its own bounded table and returns at once. The collector delivers
 events in batches over its cached server session. Events are evidence with their
-own retention, not captures: they never appear as receipts or in status counts,
-and the server stores them only for projects that opted in. See the accepted
+own retention and separate pending and held counts. Unbound legacy events
+stay local until expiry. The server stores events only for opted-in projects.
+The project activity view reads up to 50 recent events, omits prompts, inputs
+and errors, and cites the events behind each repeated tool failure warning. See the accepted
 clarification in [the requirements](prd.md).
 
 Raw input, payloads, source claims, timestamps and provenance stay immutable.
@@ -157,6 +160,10 @@ Migration 4 adds `agent_events`, a typed table for coding-agent hook events, and
 `record_changes`, a trigger-maintained list of records in commit order. Both are
 paged by a database-allocated sequence: every write is serialized, so sequence
 order is commit order, which `created_at` cannot guarantee for imported records.
+Migration 5 adds `work_revisions` with a project foreign key, unique revision
+numbers per task and unique request IDs per project. The latest revision
+defines each assignment. Older updates remain available through the history
+view. Operational snapshots include work. Knowledge exports omit work.
 Optional PostgreSQL passage projections have their own prerequisites. Startup
 serializes migrations (`BEGIN IMMEDIATE` on SQLite and the shared transaction
 advisory lock on PostgreSQL), validates installed objects and refuses malformed
@@ -176,6 +183,8 @@ and new runtimes against the upgraded database. See
 [upgrade and recovery](runbooks/go-backend-migrations.md).
 
 ## Optional AI and retrieval
+
+Scheduled analysis tracks completed batch hashes by project scope and provider generation. Changed instructions, output schema, provider configuration or input make the affected batch eligible again. Fully rejected batches remain eligible for retry. A batch that produced accepted suggestions is checkpointed even when other suggestions were rejected. Manual analysis bypasses checkpoints. Semantic search reports incomplete index coverage, and compatible stored vectors are reused.
 
 Database-backed leased jobs implement analysis, embeddings, private documents,
 schedules, restart recovery and bounded retries without Redis. Owner settings
@@ -226,9 +235,9 @@ packaging. Local tests, canonical CI, published artifacts and deployed acceptanc
 are separate claims. [P0 evidence](runbooks/p0-consolidation.md) records outstanding
 gates without implying acceptance from compilation alone.
 
-## Planned enterprise architecture — P1
+## Out of scope for the single-owner architecture
 
-The following is planned and is not implemented authorization:
+The single-owner architecture excludes these capabilities.
 
 - GitHub App user identity and repository installation integration;
 - multiple users, teams, organizations and project membership;

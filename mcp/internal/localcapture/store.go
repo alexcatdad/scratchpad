@@ -32,6 +32,7 @@ const (
 // Every capture, configuration, receipt detail and project binding is inside
 // the AES-GCM envelope.
 type Store struct {
+	path   string
 	db     *sql.DB
 	aead   cipher.AEAD
 	macKey []byte
@@ -52,6 +53,34 @@ type storedEnvelope struct {
 	ServiceStopped    bool                  `json:"serviceStopped,omitempty"`
 	Connection        ConnectionStatus      `json:"connection,omitempty"`
 	LastDelivery      *DeliverySummary      `json:"lastDelivery,omitempty"`
+}
+
+func DefaultDatabasePath() (string, error) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(base, "Scratchpad", "captures.sqlite"), nil
+}
+
+// A zero-byte hint avoids waking launchd for each hook after Stop. Only the
+// encrypted settings control the service. Missing hints heal at startup.
+func (s *Store) syncStopHint(stopped bool) {
+	path := s.path + ".stopped"
+	if !stopped {
+		if ManuallyStopped(s.path) {
+			_ = os.Remove(path)
+		}
+		return
+	}
+	if f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600); err == nil { //nolint:gosec // exclusively create an empty hint beside the validated private database
+		_ = f.Close()
+	}
+}
+
+func ManuallyStopped(database string) bool {
+	info, err := os.Lstat(database + ".stopped")
+	return err == nil && info.Mode().IsRegular() && info.Size() == 0
 }
 
 func OpenStore(path string, keys KeyProvider) (*Store, error) {
@@ -210,6 +239,27 @@ func openWithKey(path string, key []byte) (*Store, error) {
 		db.Close()
 		return nil, ErrStorageFailedSentinel
 	}
+	// Older binaries must never forward new events without checking the route.
+	// Their unbound rows stay separate until the normal retention cutoff.
+	if _, err = db.Exec(`CREATE TABLE IF NOT EXISTS routed_agent_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    route TEXT NOT NULL,
+    created_ns INTEGER NOT NULL,
+    envelope BLOB NOT NULL
+)`); err != nil {
+		db.Close()
+		return nil, ErrStorageFailedSentinel
+	}
+	if _, err = db.Exec(`CREATE TABLE IF NOT EXISTS work_outbox (
+    receipt TEXT PRIMARY KEY,
+    route TEXT NOT NULL,
+    state TEXT NOT NULL,
+    next_ns INTEGER NOT NULL,
+    envelope BLOB NOT NULL
+)`); err != nil {
+		db.Close()
+		return nil, ErrStorageFailedSentinel
+	}
 	if schemaVersion == 0 {
 		if _, err = db.Exec("PRAGMA user_version=1"); err != nil {
 			db.Close()
@@ -224,7 +274,7 @@ func openWithKey(path string, key []byte) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Store{db: db, aead: aead, macKey: macKey}, nil
+	return &Store{path: path, db: db, aead: aead, macKey: macKey}, nil
 }
 
 func verifyEncryptedDatabase(db *sql.DB, aead cipher.AEAD, macKey []byte) error {
@@ -579,7 +629,8 @@ func (s *Store) discard(receiptID string) (Receipt, error) {
 	if err != nil {
 		return Receipt{}, err
 	}
-	if env.Receipt.State == ReceiptDelivered || env.Request == nil {
+	// Once a request may have committed, a timeout is not proof of rejection.
+	if env.Receipt.State == ReceiptDelivered || env.Request == nil || (env.DeliveryAttempted && env.Receipt.State != ReceiptRejected) {
 		return Receipt{}, ErrDiscardNotAllowedSentinel
 	}
 	env.Receipt.State = ReceiptDiscarded

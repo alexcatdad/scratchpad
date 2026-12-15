@@ -37,9 +37,11 @@ resolves from the current directory. `status` prints
 `{"service": …, "configuration": …}`; `configuration` appears only once one is
 saved.
 
-The CLI never starts the capture service: from a sandboxed agent shell a started
-service would inherit the sandbox. It reports a stopped service instead, and the
-app or its login item starts it. `connect` also requires a running service.
+When the default socket is missing, the bundled CLI requests activation from
+launchd or the app through LaunchServices. This avoids launching the collector
+directly from an agent sandbox. It waits up to five seconds for readiness.
+Standalone builds and custom sockets require a running service. Only an explicit
+start in the app clears a manual stop.
 
 `connect --server <https-origin> [--public-key <file.pub>] [--agent-socket <path>]`
 configures the service without the app. It reads public keys from the SSH agent,
@@ -51,7 +53,9 @@ the same.
 `hooks print --agent claude-code|codex` prints the hook configuration for that
 agent and changes no file. The hooks call `scratchpad hook --agent <name>`,
 which reads one event from stdin, keeps only mistake signals, never prints to
-stdout and always exits 0. Hooks exist only for Claude Code and Codex.
+stdout and exits 0 for filtered or locally accepted events. Failed or unconfirmed
+intake exits 1 with a diagnostic on stderr. Hooks allow two seconds for activation
+and intake after event preparation. Central delivery happens separately.
 
 The Homebrew cask does not link the CLI onto `PATH`: call it by its full path or
 add a symlink, for example

@@ -1740,6 +1740,78 @@ func TestFastResultCacheIsBoundedAndExpires(t *testing.T) {
 	}
 }
 
+func TestTransportErrorsAreDistinctFromStorageFailure(t *testing.T) {
+	if !errors.Is(ipcTransportError(os.ErrPermission), ErrUnauthorizedPeerSentinel) {
+		t.Fatal("socket access failure misclassified")
+	}
+	if !strings.Contains(ipcTransportError(os.ErrDeadlineExceeded).Error(), "timed out") {
+		t.Fatal("socket timeout misclassified")
+	}
+	if errors.Is(ipcTransportError(net.ErrClosed), ErrStorageFailedSentinel) {
+		t.Fatal("connection loss misclassified")
+	}
+}
+
+func TestDiscardCannotRaceOrEraseUncertainDelivery(t *testing.T) {
+	ctx := context.Background()
+	adapter := &testAdapter{identity: testIdentity()}
+	r, _ := testDeferredRuntime(t, filepath.Join(t.TempDir(), "queue.sqlite"), &testKeys{}, adapter)
+	intent := testRequest("uncertain-discard", "Synthetic uncertain delivery")
+	short, cancel := context.WithCancel(ctx)
+	cancel()
+	out, err := r.Capture(short, intent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func() {
+		t.Helper()
+		if _, err := r.DiscardReceipt(ctx, out.Receipt.ReceiptID); !errors.Is(err, ErrDiscardNotAllowedSentinel) {
+			t.Fatalf("discard accepted during uncertain delivery: %v", err)
+		}
+	}
+	adapter.authenticate = func(context.Context, Binding) (AuthenticatedIdentity, error) {
+		check()
+		return testIdentity(), nil
+	}
+	adapter.deliver = func(context.Context, DeliveryItem) (DeliveryResult, error) {
+		check()
+		return DeliveryResult{}, context.DeadlineExceeded
+	}
+	if progressed, err := r.processOne(ctx); err != nil || !progressed {
+		t.Fatalf("delivery=%v err=%v", progressed, err)
+	}
+	check()
+}
+
+func TestRejectedAndDiscardedReplaysAreTerminal(t *testing.T) {
+	ctx := context.Background()
+	adapter := &testAdapter{identity: testIdentity(), deliver: func(context.Context, DeliveryItem) (DeliveryResult, error) {
+		return DeliveryResult{}, &DeliveryFailure{Code: DeliveryServerRejected}
+	}}
+	r, _ := testDeferredRuntime(t, filepath.Join(t.TempDir(), "queue.sqlite"), &testKeys{}, adapter)
+	req := testRequest("rejected", "Synthetic rejected")
+	short, cancel := context.WithCancel(ctx)
+	cancel()
+	out, err := r.Capture(short, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if progressed, err := r.processOne(ctx); err != nil || !progressed {
+		t.Fatalf("delivery=%v err=%v", progressed, err)
+	}
+	for _, want := range []Outcome{OutcomeRejected, OutcomeDiscarded} {
+		if want == OutcomeDiscarded {
+			if _, err := r.DiscardReceipt(ctx, out.Receipt.ReceiptID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		replay, err := r.Capture(ctx, req)
+		if err != nil || replay.Outcome != want || replay.Receipt.ReceiptID != out.Receipt.ReceiptID {
+			t.Fatalf("replay=%#v err=%v", replay, err)
+		}
+	}
+}
+
 func TestPauseStopExplicitStartAndDiscardControls(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "queue.sqlite")
 	keys := &testKeys{}
@@ -1767,18 +1839,24 @@ func TestPauseStopExplicitStartAndDiscardControls(t *testing.T) {
 	if err = r.Stop(context.Background()); err != nil {
 		t.Fatal(err)
 	}
+	if !ManuallyStopped(path) {
+		t.Fatal("stop did not suppress automatic activation")
+	}
+	if err = os.Remove(path + ".stopped"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = r.Capture(context.Background(), testRequest("control-2", "Stopped capture")); !errors.Is(err, ErrServiceStoppedSentinel) {
 		t.Fatalf("stopped service accepted capture: %v", err)
 	}
 	r.Close()
 	r, _ = testRuntime(t, path, keys, adapter)
-	if !r.InitiallyStopped() {
+	if !r.InitiallyStopped() || !ManuallyStopped(path) {
 		t.Fatal("ordinary process restart cleared Stop")
 	}
 	r.Close()
 	r, _ = testRuntime(t, path, keys, adapter, true)
 	defer r.Close()
-	if r.InitiallyStopped() {
+	if r.InitiallyStopped() || ManuallyStopped(path) {
 		t.Fatal("explicit Start did not clear Stop")
 	}
 	status, err := r.Status(context.Background())

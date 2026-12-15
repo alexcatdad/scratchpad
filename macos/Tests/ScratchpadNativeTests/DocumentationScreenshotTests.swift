@@ -73,8 +73,23 @@ private func fixtureModel() throws -> AppModel {
     let data = try JSONSerialization.data(withJSONObject: receipts)
     return AppModel(
         fixtureStatus: status, receipts: try JSONDecoder().decode([Receipt].self, from: data),
-        configuration: ServiceConfiguration(serverURL: "https://scratchpad.example.ts.net"),
+        configuration: ServiceConfiguration(
+            serverURL: "https://scratchpad.example.ts.net", credentialFingerprint: "SHA256:synthetic"),
         notificationCenter: SilentNotificationCenter())
+}
+
+@Test @MainActor func checkAgainOnlyVerifiesSavedSettings() throws {
+    let model = try fixtureModel()
+    #expect(model.canCheckConnection)
+    model.configuration.sshAgentSocket = "/tmp/new-agent.sock"
+    #expect(!model.canCheckConnection)
+    model.configuration = model.savedConfiguration
+    #expect(model.canCheckConnection)
+    model.configuration.serverURL = "https://other.example.test"
+    #expect(!model.canCheckConnection)
+    model.configuration = model.savedConfiguration
+    model.selectedSSHKey = "SHA256:different"
+    #expect(!model.canCheckConnection)
 }
 
 @MainActor

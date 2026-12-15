@@ -28,9 +28,9 @@ is on `PATH`, otherwise that full path. Check the current state first:
 ```
 
 It prints JSON with the service status (lifecycle, connection state, queue
-counts) and, once one is saved, the configuration with server and key. If the
-service is unavailable or stopped, have the owner open the app and choose
-**Start Capture Service** from its menu-bar icon; the command never starts it. If
+counts) and, once one is saved, the configuration with server and key. The
+bundled CLI requests on-demand activation. If the owner stopped collection,
+only **Start Capture Service** in the menu bar clears that choice. If
 it already shows the intended server and connection state `connected`, skip to
 proving access.
 
@@ -68,8 +68,8 @@ scratchpad connect --server <origin>
 agent and saves the connection only after the proof succeeds. Pass
 `--public-key <file.pub>` to pick one of several accepted keys and
 `--agent-socket <path>` for a non-default agent. The matching private key must be
-loaded in the agent; the owner approves or unlocks it. The capture service must
-already be running. The app's **Connection** page performs the same steps. Do not
+loaded in the agent. The owner approves or unlocks it when prompted.
+The app's **Connection** page performs the same steps. Do not
 set `SCRATCHPAD_URL`, `SCRATCHPAD_PUBLIC_KEY` or `SCRATCHPAD_SIGNING_KEY`; the
 current binaries ignore them.
 

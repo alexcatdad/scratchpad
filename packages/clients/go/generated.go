@@ -716,6 +716,48 @@ func (e RecordType) Valid() bool {
 	}
 }
 
+// Defines values for WorkRevisionActorKind.
+const (
+	Agent WorkRevisionActorKind = "agent"
+	User  WorkRevisionActorKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the WorkRevisionActorKind enum.
+func (e WorkRevisionActorKind) Valid() bool {
+	switch e {
+	case Agent:
+		return true
+	case User:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkStatus.
+const (
+	WorkStatusActive  WorkStatus = "active"
+	WorkStatusBlocked WorkStatus = "blocked"
+	WorkStatusDone    WorkStatus = "done"
+	WorkStatusTodo    WorkStatus = "todo"
+)
+
+// Valid indicates whether the value is a known member of the WorkStatus enum.
+func (e WorkStatus) Valid() bool {
+	switch e {
+	case WorkStatusActive:
+		return true
+	case WorkStatusBlocked:
+		return true
+	case WorkStatusDone:
+		return true
+	case WorkStatusTodo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetAbout200JSONResponseBodyDatabase.
 const (
 	GetAbout200JSONResponseBodyDatabasePostgres GetAbout200JSONResponseBodyDatabase = "postgres"
@@ -1253,6 +1295,24 @@ func (e PostRelationshipsJSONBodyType) Valid() bool {
 	}
 }
 
+// Defines values for PostSearchSemantic200JSONResponseBodyIndexCoverage.
+const (
+	PostSearchSemantic200JSONResponseBodyIndexCoverageComplete   PostSearchSemantic200JSONResponseBodyIndexCoverage = "complete"
+	PostSearchSemantic200JSONResponseBodyIndexCoverageIncomplete PostSearchSemantic200JSONResponseBodyIndexCoverage = "incomplete"
+)
+
+// Valid indicates whether the value is a known member of the PostSearchSemantic200JSONResponseBodyIndexCoverage enum.
+func (e PostSearchSemantic200JSONResponseBodyIndexCoverage) Valid() bool {
+	switch e {
+	case PostSearchSemantic200JSONResponseBodyIndexCoverageComplete:
+		return true
+	case PostSearchSemantic200JSONResponseBodyIndexCoverageIncomplete:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PostSummariesExportJSONBodyFormat.
 const (
 	PostSummariesExportJSONBodyFormatAdr           PostSummariesExportJSONBodyFormat = "adr"
@@ -1274,6 +1334,33 @@ func (e PostSummariesExportJSONBodyFormat) Valid() bool {
 	case PostSummariesExportJSONBodyFormatDecisions:
 		return true
 	case PostSummariesExportJSONBodyFormatHandoff:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetWorkParamsStatus.
+const (
+	GetWorkParamsStatusActive  GetWorkParamsStatus = "active"
+	GetWorkParamsStatusBlocked GetWorkParamsStatus = "blocked"
+	GetWorkParamsStatusDone    GetWorkParamsStatus = "done"
+	GetWorkParamsStatusOpen    GetWorkParamsStatus = "open"
+	GetWorkParamsStatusTodo    GetWorkParamsStatus = "todo"
+)
+
+// Valid indicates whether the value is a known member of the GetWorkParamsStatus enum.
+func (e GetWorkParamsStatus) Valid() bool {
+	switch e {
+	case GetWorkParamsStatusActive:
+		return true
+	case GetWorkParamsStatusBlocked:
+		return true
+	case GetWorkParamsStatusDone:
+		return true
+	case GetWorkParamsStatusOpen:
+		return true
+	case GetWorkParamsStatusTodo:
 		return true
 	default:
 		return false
@@ -1326,6 +1413,36 @@ func (e GetReady200JSONResponseBodyStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// ActivityEvent defines model for ActivityEvent.
+type ActivityEvent struct {
+	Agent string `json:"agent"`
+
+	// Id Opaque identifier using the portable ID alphabet, excluding . and ..
+	Id         string    `json:"id"`
+	Kind       string    `json:"kind"`
+	OccurredAt time.Time `json:"occurredAt"`
+	SessionId  string    `json:"sessionId"`
+	Tool       *string   `json:"tool,omitempty"`
+}
+
+// ActivitySummary defines model for ActivitySummary.
+type ActivitySummary struct {
+	Enabled bool            `json:"enabled"`
+	Events  []ActivityEvent `json:"events"`
+
+	// ProjectId Opaque identifier using the portable ID alphabet, excluding . and ..
+	ProjectId string            `json:"projectId"`
+	Warnings  []ActivityWarning `json:"warnings"`
+}
+
+// ActivityWarning defines model for ActivityWarning.
+type ActivityWarning struct {
+	Count    int      `json:"count"`
+	EventIds []string `json:"eventIds"`
+	Message  string   `json:"message"`
+	Tool     string   `json:"tool"`
 }
 
 // AgentEvent One coding-agent hook event in the neutral shape produced by the local capture service. Fields other than those listed are stored and returned as received.
@@ -1706,8 +1823,112 @@ type SemanticQuery struct {
 	Query        string    `json:"query"`
 }
 
+// WorkEdit Supply title and omit id for creation. For edits include id and expectedVersion, or use If-Match instead of expectedVersion. Omitted task fields persist. Empty optional strings clear values. Agent and sessionId describe this revision only. Reuse the requestId and identical input for retries.
+type WorkEdit struct {
+	// Agent Up to 128 UTF-8 bytes
+	Agent *string `json:"agent,omitempty"`
+
+	// Blocker Up to 8192 UTF-8 bytes
+	Blocker *string `json:"blocker,omitempty"`
+
+	// Branch Up to 512 UTF-8 bytes
+	Branch          *string `json:"branch,omitempty"`
+	ExpectedVersion *int    `json:"expectedVersion,omitempty"`
+
+	// Id Opaque identifier using the portable ID alphabet, excluding . and ..
+	Id *string `json:"id,omitempty"`
+
+	// NextAction Up to 8192 UTF-8 bytes
+	NextAction *string `json:"nextAction,omitempty"`
+
+	// Owner Up to 256 UTF-8 bytes
+	Owner *string `json:"owner,omitempty"`
+
+	// Progress Up to 8192 UTF-8 bytes
+	Progress *string `json:"progress,omitempty"`
+
+	// ProjectId Opaque identifier using the portable ID alphabet, excluding . and ..
+	ProjectId string `json:"projectId"`
+
+	// RequestId Opaque identifier using the portable ID alphabet, excluding . and ..
+	RequestId string `json:"requestId"`
+
+	// SessionId Up to 512 UTF-8 bytes
+	SessionId *string     `json:"sessionId,omitempty"`
+	Status    *WorkStatus `json:"status,omitempty"`
+
+	// Title Up to 512 UTF-8 bytes
+	Title *string `json:"title,omitempty"`
+
+	// Verification Up to 8192 UTF-8 bytes
+	Verification *string `json:"verification,omitempty"`
+}
+
+// WorkPage defines model for WorkPage.
+type WorkPage struct {
+	Items      []WorkRevision `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
+// WorkRevision defines model for WorkRevision.
+type WorkRevision struct {
+	Actor struct {
+		CredentialFingerprint string                `json:"credentialFingerprint"`
+		Kind                  WorkRevisionActorKind `json:"kind"`
+	} `json:"actor"`
+
+	// Agent Up to 128 UTF-8 bytes
+	Agent string `json:"agent"`
+
+	// Blocker Up to 8192 UTF-8 bytes
+	Blocker string `json:"blocker"`
+
+	// Branch Up to 512 UTF-8 bytes
+	Branch    string    `json:"branch"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id Opaque identifier using the portable ID alphabet, excluding . and ..
+	Id string `json:"id"`
+
+	// NextAction Up to 8192 UTF-8 bytes
+	NextAction string `json:"nextAction"`
+
+	// Owner Up to 256 UTF-8 bytes
+	Owner string `json:"owner"`
+
+	// Progress Up to 8192 UTF-8 bytes
+	Progress string `json:"progress"`
+
+	// ProjectId Opaque identifier using the portable ID alphabet, excluding . and ..
+	ProjectId string `json:"projectId"`
+
+	// SessionId Up to 512 UTF-8 bytes
+	SessionId string     `json:"sessionId"`
+	Status    WorkStatus `json:"status"`
+
+	// Title Up to 512 UTF-8 bytes
+	Title           string    `json:"title"`
+	TruncatedFields *[]string `json:"truncatedFields,omitempty"`
+	UpdatedAt       time.Time `json:"updatedAt"`
+
+	// Verification Up to 8192 UTF-8 bytes
+	Verification string `json:"verification"`
+	Version      int    `json:"version"`
+}
+
+// WorkRevisionActorKind defines model for WorkRevision.Actor.Kind.
+type WorkRevisionActorKind string
+
+// WorkStatus defines model for WorkStatus.
+type WorkStatus string
+
 // GetAbout200JSONResponseBodyDatabase defines parameters for GetAbout.
 type GetAbout200JSONResponseBodyDatabase string
+
+// GetActivityParams defines parameters for GetActivity.
+type GetActivityParams struct {
+	ProjectId string `form:"projectId" json:"projectId"`
+}
 
 // GetAgentEventsParams defines parameters for GetAgentEvents.
 type GetAgentEventsParams struct {
@@ -2173,6 +2394,9 @@ type PostSearchJSONBody struct {
 	Types      *[]string `json:"types,omitempty"`
 }
 
+// PostSearchSemantic200JSONResponseBodyIndexCoverage defines parameters for PostSearchSemantic.
+type PostSearchSemantic200JSONResponseBodyIndexCoverage string
+
 // PatchSettingsJSONBody defines parameters for PatchSettings.
 type PatchSettingsJSONBody struct {
 	ExpectedVersion *int `json:"expectedVersion,omitempty"`
@@ -2224,6 +2448,25 @@ type PostSummariesExportJSONBody struct {
 
 // PostSummariesExportJSONBodyFormat defines parameters for PostSummariesExport.
 type PostSummariesExportJSONBodyFormat string
+
+// GetWorkParams defines parameters for GetWork.
+type GetWorkParams struct {
+	ProjectId *string              `form:"projectId,omitempty" json:"projectId,omitempty"`
+	Id        *string              `form:"id,omitempty" json:"id,omitempty"`
+	Status    *GetWorkParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	History   *bool                `form:"history,omitempty" json:"history,omitempty"`
+	Compact   *bool                `form:"compact,omitempty" json:"compact,omitempty"`
+	Limit     *int                 `form:"limit,omitempty" json:"limit,omitempty"`
+	Cursor    *string              `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetWorkParamsStatus defines parameters for GetWork.
+type GetWorkParamsStatus string
+
+// PostWorkParams defines parameters for PostWork.
+type PostWorkParams struct {
+	IfMatch *string `json:"If-Match,omitempty"`
+}
 
 // GetHealth200JSONResponseBodyStatus defines parameters for GetHealth.
 type GetHealth200JSONResponseBodyStatus string
@@ -2356,6 +2599,9 @@ type PostSuggestionsIdRejectJSONRequestBody = RevisionPrecondition
 
 // PostSummariesExportJSONRequestBody defines body for PostSummariesExport for application/json ContentType.
 type PostSummariesExportJSONRequestBody PostSummariesExportJSONBody
+
+// PostWorkJSONRequestBody defines body for PostWork for application/json ContentType.
+type PostWorkJSONRequestBody = WorkEdit
 
 // Getter for additional properties for AgentEvent. Returns the specified
 // element and whether it was found
@@ -3068,6 +3314,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /api/v1/about (the `GetAbout` operationId).
 	GetAbout(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetActivity Read recent agent activity and evidence for recurring tool failures
+	//
+	// Returns the latest 50 stored events for one opted-in project, newest first. Summaries exclude event bodies, tool input and errors. An opted-out project returns enabled false and empty lists.
+	//
+	// Corresponds with GET /api/v1/activity (the `GetActivity` operationId).
+	GetActivity(ctx context.Context, params *GetActivityParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgentEvents Page stored agent events in the order they were stored
 	//
@@ -3811,6 +4064,27 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/summaries/export (the `PostSummariesExport` operationId).
 	PostSummariesExport(ctx context.Context, body PostSummariesExportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetWork List current work or revision history
+	//
+	// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+	//
+	// Corresponds with GET /api/v1/work (the `GetWork` operationId).
+	GetWork(ctx context.Context, params *GetWorkParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostWorkWithBody Create or update a task with durable replay and optimistic concurrency
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/work (the `PostWork` operationId).
+	PostWorkWithBody(ctx context.Context, params *PostWorkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostWork Create or update a task with durable replay and optimistic concurrency
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/work (the `PostWork` operationId).
+	PostWork(ctx context.Context, params *PostWorkParams, body PostWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetHealth Process health
 	//
 	// Corresponds with GET /health (the `GetHealth` operationId).
@@ -3827,6 +4101,23 @@ type ClientInterface interface {
 // Corresponds with GET /api/v1/about (the `GetAbout` operationId).
 func (c *Client) GetAbout(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAboutRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetActivity Read recent agent activity and evidence for recurring tool failures
+//
+// Returns the latest 50 stored events for one opted-in project, newest first. Summaries exclude event bodies, tool input and errors. An opted-out project returns enabled false and empty lists.
+//
+// Corresponds with GET /api/v1/activity (the `GetActivity` operationId).
+func (c *Client) GetActivity(ctx context.Context, params *GetActivityParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetActivityRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5619,6 +5910,57 @@ func (c *Client) PostSummariesExport(ctx context.Context, body PostSummariesExpo
 	return c.Client.Do(req)
 }
 
+// GetWork List current work or revision history
+//
+// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+//
+// Corresponds with GET /api/v1/work (the `GetWork` operationId).
+func (c *Client) GetWork(ctx context.Context, params *GetWorkParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostWorkWithBody Create or update a task with durable replay and optimistic concurrency
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/work (the `PostWork` operationId).
+func (c *Client) PostWorkWithBody(ctx context.Context, params *PostWorkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostWorkRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostWork Create or update a task with durable replay and optimistic concurrency
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/work (the `PostWork` operationId).
+func (c *Client) PostWork(ctx context.Context, params *PostWorkParams, body PostWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostWorkRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetHealth Process health
 //
 // Corresponds with GET /health (the `GetHealth` operationId).
@@ -5666,6 +6008,56 @@ func NewGetAboutRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetActivityRequest constructs an http.Request for the GetActivity method
+func NewGetActivityRequest(server string, params *GetActivityParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/activity")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectId", params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -8774,6 +9166,187 @@ func NewPostSummariesExportRequestWithBody(server string, contentType string, bo
 	return req, nil
 }
 
+// NewGetWorkRequest constructs an http.Request for the GetWork method
+func NewGetWorkRequest(server string, params *GetWorkParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/work")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projectId", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Id != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "id", *params.Id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.History != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "history", *params.History, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Compact != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "compact", *params.Compact, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPostWorkRequest calls the generic PostWork builder with application/json body
+func NewPostWorkRequest(server string, params *PostWorkParams, body PostWorkJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostWorkRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewPostWorkRequestWithBody constructs an http.Request for the PostWork method, with any body, and a specified content type
+func NewPostWorkRequestWithBody(server string, params *PostWorkParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/api/v1/work")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IfMatch != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "If-Match", *params.IfMatch, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Match", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewGetHealthRequest constructs an http.Request for the GetHealth method
 func NewGetHealthRequest(server string) (*http.Request, error) {
 	var err error
@@ -8878,6 +9451,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/about (the `GetAbout` operationId).
 	GetAboutWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAboutResponse, error)
+
+	// GetActivityWithResponse Read recent agent activity and evidence for recurring tool failures
+	//
+	// Returns the latest 50 stored events for one opted-in project, newest first. Summaries exclude event bodies, tool input and errors. An opted-out project returns enabled false and empty lists.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/activity (the `GetActivity` operationId).
+	GetActivityWithResponse(ctx context.Context, params *GetActivityParams, reqEditors ...RequestEditorFn) (*GetActivityResponse, error)
 
 	// GetAgentEventsWithResponse Page stored agent events in the order they were stored
 	//
@@ -9665,6 +10247,29 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/summaries/export (the `PostSummariesExport` operationId).
 	PostSummariesExportWithResponse(ctx context.Context, body PostSummariesExportJSONRequestBody, reqEditors ...RequestEditorFn) (*PostSummariesExportResponse, error)
 
+	// GetWorkWithResponse List current work or revision history
+	//
+	// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/work (the `GetWork` operationId).
+	GetWorkWithResponse(ctx context.Context, params *GetWorkParams, reqEditors ...RequestEditorFn) (*GetWorkResponse, error)
+
+	// PostWorkWithBodyWithResponse Create or update a task with durable replay and optimistic concurrency
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/work (the `PostWork` operationId).
+	PostWorkWithBodyWithResponse(ctx context.Context, params *PostWorkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostWorkResponse, error)
+
+	// PostWorkWithResponse Create or update a task with durable replay and optimistic concurrency
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/work (the `PostWork` operationId).
+	PostWorkWithResponse(ctx context.Context, params *PostWorkParams, body PostWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*PostWorkResponse, error)
+
 	// GetHealthWithResponse Process health
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -9734,6 +10339,54 @@ func (r GetAboutResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAboutResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetActivityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ActivitySummary
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetActivityResponse) GetJSON200() *ActivitySummary {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetActivityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetActivityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetActivityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetActivityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetActivityResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12939,8 +13592,10 @@ type PostSearchSemanticResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *struct {
-		IndexRequired *bool   `json:"indexRequired,omitempty"`
-		Model         *string `json:"model,omitempty"`
+		// IndexCoverage Coverage of eligible sources when an index is available. An incomplete index can omit matches.
+		IndexCoverage *PostSearchSemantic200JSONResponseBodyIndexCoverage `json:"indexCoverage,omitempty"`
+		IndexRequired *bool                                               `json:"indexRequired,omitempty"`
+		Model         *string                                             `json:"model,omitempty"`
 		Results       *[]struct {
 			Record *Record  `json:"record,omitempty"`
 			Score  *float32 `json:"score,omitempty"`
@@ -12952,8 +13607,10 @@ type PostSearchSemanticResponse struct {
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r PostSearchSemanticResponse) GetJSON200() *struct {
-	IndexRequired *bool   `json:"indexRequired,omitempty"`
-	Model         *string `json:"model,omitempty"`
+	// IndexCoverage Coverage of eligible sources when an index is available. An incomplete index can omit matches.
+	IndexCoverage *PostSearchSemantic200JSONResponseBodyIndexCoverage `json:"indexCoverage,omitempty"`
+	IndexRequired *bool                                               `json:"indexRequired,omitempty"`
+	Model         *string                                             `json:"model,omitempty"`
 	Results       *[]struct {
 		Record *Record  `json:"record,omitempty"`
 		Score  *float32 `json:"score,omitempty"`
@@ -13328,6 +13985,102 @@ func (r PostSummariesExportResponse) ContentType() string {
 	return ""
 }
 
+type GetWorkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorkResponse) GetJSON200() *WorkPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWorkResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostWorkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkRevision
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostWorkResponse) GetJSON200() *WorkRevision {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PostWorkResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PostWorkResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostWorkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostWorkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostWorkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetHealthResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -13445,6 +14198,21 @@ func (c *ClientWithResponses) GetAboutWithResponse(ctx context.Context, reqEdito
 		return nil, err
 	}
 	return ParseGetAboutResponse(rsp)
+}
+
+// GetActivityWithResponse Read recent agent activity and evidence for recurring tool failures
+//
+// Returns the latest 50 stored events for one opted-in project, newest first. Summaries exclude event bodies, tool input and errors. An opted-out project returns enabled false and empty lists.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/activity (the `GetActivity` operationId).
+func (c *ClientWithResponses) GetActivityWithResponse(ctx context.Context, params *GetActivityParams, reqEditors ...RequestEditorFn) (*GetActivityResponse, error) {
+	rsp, err := c.GetActivity(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetActivityResponse(rsp)
 }
 
 // GetAgentEventsWithResponse Page stored agent events in the order they were stored
@@ -14857,6 +15625,47 @@ func (c *ClientWithResponses) PostSummariesExportWithResponse(ctx context.Contex
 	return ParsePostSummariesExportResponse(rsp)
 }
 
+// GetWorkWithResponse List current work or revision history
+//
+// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/work (the `GetWork` operationId).
+func (c *ClientWithResponses) GetWorkWithResponse(ctx context.Context, params *GetWorkParams, reqEditors ...RequestEditorFn) (*GetWorkResponse, error) {
+	rsp, err := c.GetWork(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorkResponse(rsp)
+}
+
+// PostWorkWithBodyWithResponse Create or update a task with durable replay and optimistic concurrency
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/work (the `PostWork` operationId).
+func (c *ClientWithResponses) PostWorkWithBodyWithResponse(ctx context.Context, params *PostWorkParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostWorkResponse, error) {
+	rsp, err := c.PostWorkWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostWorkResponse(rsp)
+}
+
+// PostWorkWithResponse Create or update a task with durable replay and optimistic concurrency
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/work (the `PostWork` operationId).
+func (c *ClientWithResponses) PostWorkWithResponse(ctx context.Context, params *PostWorkParams, body PostWorkJSONRequestBody, reqEditors ...RequestEditorFn) (*PostWorkResponse, error) {
+	rsp, err := c.PostWork(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostWorkResponse(rsp)
+}
+
 // GetHealthWithResponse Process health
 //
 // Returns a wrapper object for the known response body format(s).
@@ -14905,6 +15714,39 @@ func ParseGetAboutResponse(rsp *http.Response) (*GetAboutResponse, error) {
 			SchemaVersion    int                                 `json:"schemaVersion"`
 			Version          string                              `json:"version"`
 		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetActivityResponse parses an HTTP response from a GetActivityWithResponse call
+func ParseGetActivityResponse(rsp *http.Response) (*GetActivityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetActivityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ActivitySummary
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -17064,8 +17906,10 @@ func ParsePostSearchSemanticResponse(rsp *http.Response) (*PostSearchSemanticRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			IndexRequired *bool   `json:"indexRequired,omitempty"`
-			Model         *string `json:"model,omitempty"`
+			// IndexCoverage Coverage of eligible sources when an index is available. An incomplete index can omit matches.
+			IndexCoverage *PostSearchSemantic200JSONResponseBodyIndexCoverage `json:"indexCoverage,omitempty"`
+			IndexRequired *bool                                               `json:"indexRequired,omitempty"`
+			Model         *string                                             `json:"model,omitempty"`
 			Results       *[]struct {
 				Record *Record  `json:"record,omitempty"`
 				Score  *float32 `json:"score,omitempty"`
@@ -17295,6 +18139,72 @@ func ParsePostSummariesExportResponse(rsp *http.Response) (*PostSummariesExportR
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWorkResponse parses an HTTP response from a GetWorkWithResponse call
+func ParseGetWorkResponse(rsp *http.Response) (*GetWorkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkPage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostWorkResponse parses an HTTP response from a PostWorkWithResponse call
+func ParsePostWorkResponse(rsp *http.Response) (*PostWorkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostWorkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkRevision
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

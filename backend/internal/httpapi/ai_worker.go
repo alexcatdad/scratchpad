@@ -68,6 +68,35 @@ func embeddingSourceMatches(record, embedding map[string]any) (bool, error) {
 	hash, err = aiHash(historical)
 	return embedding["contentHash"] == hash, err
 }
+
+// embeddingCurrent returns the stored vector when the embedding belongs to the
+// current generation, matches its immutable source and is usable for ranking;
+// nil otherwise. Indexing reuse and semantic eligibility share this rule.
+func embeddingCurrent(record, embedding map[string]any, cfg AIConfig, signature string) ([]float64, error) {
+	if embedding["fingerprint"] != signature || embedding["model"] != cfg.EmbeddingModel || embedding["dimensions"] != float64(cfg.EmbeddingDimensions) {
+		return nil, nil
+	}
+	matches, err := embeddingSourceMatches(record, embedding)
+	if err != nil || !matches {
+		return nil, err
+	}
+	raw, err := json.Marshal(embedding["vector"])
+	var vector []float64
+	if err != nil || json.Unmarshal(raw, &vector) != nil || len(vector) != cfg.EmbeddingDimensions {
+		return nil, nil
+	}
+	nonzero := false
+	for _, v := range vector {
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			return nil, nil
+		}
+		nonzero = nonzero || v != 0
+	}
+	if !nonzero {
+		return nil, nil
+	}
+	return vector, nil
+}
 func aiFingerprint(cfg AIConfig) (string, error) {
 	return aiHash(map[string]any{"baseUrl": cfg.BaseURL, "model": cfg.Model, "embeddingModel": cfg.EmbeddingModel, "dimensions": cfg.EmbeddingDimensions})
 }
@@ -342,7 +371,14 @@ func (a *AI) executeEmbedding(ctx context.Context, job map[string]any, snapshot 
 	if err != nil {
 		return err
 	}
+	signature, err := embeddingFingerprint(snapshot.config)
+	if err != nil {
+		return err
+	}
 	var records []map[string]any
+	// Record ID to the stored embedding ID that already covers it in this
+	// generation. Those sources need no provider request.
+	reusable := map[string]string{}
 	inputProjects, err := a.readWorkerInputs(ctx, job, snapshot, func(conn *sql.Conn) ([]string, error) {
 		var err error
 		records, err = a.aiRecords(ctx, conn, scope)
@@ -350,20 +386,47 @@ func (a *AI) executeEmbedding(ctx context.Context, job map[string]any, snapshot 
 			return nil, err
 		}
 		projects := []string{}
+		sources := map[string]map[string]any{}
 		for _, record := range records {
 			projects = append(projects, stringValue(record, "projectId"))
+			sources[stringValue(record, "id")] = record
+		}
+		stored, err := a.aiScopedEntities(ctx, conn, scope, "ai_embedding")
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range stored {
+			id := stringValue(item, "recordId")
+			if sources[id] == nil {
+				continue
+			}
+			vector, err := embeddingCurrent(sources[id], item, snapshot.config, signature)
+			if err != nil {
+				return nil, err
+			}
+			if vector != nil {
+				reusable[id] = stringValue(item, "id")
+			}
 		}
 		return uniqueIDs(projects), nil
 	})
 	if err != nil {
 		return err
 	}
-	signature, err := embeddingFingerprint(snapshot.config)
-	if err != nil {
-		return err
+	type indexed struct {
+		recordID, hash, reuseID string
+		item                    map[string]any
 	}
-	embeddings := []map[string]any{}
+	embeddings := []indexed{}
 	for _, record := range records {
+		hash, err := aiHash(record)
+		if err != nil {
+			return err
+		}
+		if reuseID := reusable[stringValue(record, "id")]; reuseID != "" {
+			embeddings = append(embeddings, indexed{recordID: stringValue(record, "id"), hash: hash, reuseID: reuseID})
+			continue
+		}
 		units := utf16.Encode([]rune(stringValue(record, "content")))
 		chunks := []string{}
 		for start := 0; start < len(units); {
@@ -401,19 +464,19 @@ func (a *AI) executeEmbedding(ctx context.Context, job map[string]any, snapshot 
 		if !nonzero {
 			return aiUnavailable()
 		}
-		hash, err := aiHash(record)
-		if err != nil {
-			return err
-		}
-		embeddings = append(embeddings, map[string]any{"recordId": record["id"], "projectId": record["projectId"], "vector": vector, "chunkCount": pieces, "model": snapshot.config.EmbeddingModel, "dimensions": snapshot.config.EmbeddingDimensions, "fingerprint": signature, "contentHash": hash, "sourceHashVersion": exactSourceHashVersion, "generator": map[string]any{"provider": snapshot.config.BaseURL, "model": snapshot.config.EmbeddingModel, "version": signature}, "generatedAt": timestamp(time.Now())})
+		// The generator is the endpoint that produced the vector, which is the
+		// effective embedding endpoint rather than the completion endpoint.
+		embeddings = append(embeddings, indexed{recordID: stringValue(record, "id"), hash: hash, item: map[string]any{"recordId": record["id"], "projectId": record["projectId"], "vector": vector, "chunkCount": pieces, "model": snapshot.config.EmbeddingModel, "dimensions": snapshot.config.EmbeddingDimensions, "fingerprint": signature, "contentHash": hash, "sourceHashVersion": exactSourceHashVersion, "generator": map[string]any{"provider": snapshot.config.embeddingURL(), "model": snapshot.config.EmbeddingModel, "version": signature}, "generatedAt": timestamp(time.Now())}})
 	}
 	return a.auth.Store.Write(ctx, func(conn *sql.Conn) error {
+		// A fully reused run makes no provider request, so this is its only
+		// current consent, lease and configuration check.
 		current, err := a.workerInputsCurrent(ctx, conn, job, snapshot, false, inputProjects)
 		if err != nil {
 			return err
 		}
-		for _, item := range embeddings {
-			source, err := aiRecord(ctx, conn, stringValue(item, "recordId"))
+		for _, entry := range embeddings {
+			source, err := aiRecord(ctx, conn, entry.recordID)
 			if err != nil {
 				return err
 			}
@@ -421,13 +484,25 @@ func (a *AI) executeEmbedding(ctx context.Context, job map[string]any, snapshot 
 			if err != nil {
 				return err
 			}
-			if hash != item["contentHash"] {
+			if hash != entry.hash {
 				return aiChanged()
 			}
-			id := stringValue(item, "recordId") + "_" + signature
+			item := entry.item
+			id := entry.recordID + "_" + signature
+			if item == nil {
+				id = entry.reuseID
+			}
 			old, err := optional(ctx, conn, "ai_embedding", id)
 			if err != nil {
 				return err
+			}
+			if item == nil {
+				// Reused embeddings stay exactly as stored, keeping their
+				// original provenance; one removed meanwhile is not covered.
+				if old == nil {
+					return aiChanged()
+				}
+				continue
 			}
 			if old == nil {
 				err = insert(ctx, conn, "ai_embedding", id, item)

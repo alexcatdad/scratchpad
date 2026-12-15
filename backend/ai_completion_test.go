@@ -476,6 +476,9 @@ func TestAnalysisWorkerSupportsExistingKindsAndReportsInsufficientEvidence(t *te
 				artifacts := []any{}
 				for _, kind := range kinds {
 					content := map[string]any{"text": "Source-backed " + kind}
+					if kind == "pattern" || kind == "recommendation" {
+						content["tags"] = []any{"cold-start"}
+					}
 					ids := []any{first, second}
 					if kind == "classification" {
 						ids = []any{first}
@@ -522,6 +525,9 @@ func TestAnalysisWorkerSupportsExistingKindsAndReportsInsufficientEvidence(t *te
 			for _, item := range response["suggestions"].([]any) {
 				artifact := item.(map[string]any)
 				seen[artifact["kind"].(string)] = true
+				if artifact["kind"] != "classification" && artifact["content"].(map[string]any)["tags"] != nil {
+					t.Fatal("classification metadata leaked into an unrelated suggestion")
+				}
 				if artifact["authority"] != "derived" || artifact["status"] != "pending" || artifact["private"] != true {
 					t.Fatal("analysis promoted authority or lost pending/private status")
 				}

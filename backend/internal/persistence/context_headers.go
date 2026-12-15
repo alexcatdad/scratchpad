@@ -100,6 +100,9 @@ func columnsForVersion(version int) map[string][]column {
 			result[name] = columns
 		}
 	}
+	if version >= 5 {
+		result["work_revisions"] = workColumns
+	}
 	return result
 }
 

@@ -27,6 +27,10 @@ public struct ServiceSupervisor {
         try launch(bundle: bundle, arguments: ["--explicit-start"], onTermination: onTermination)
     }
 
+    public func activateOnDemand() throws {
+        _ = try launch(bundle: .main, arguments: [], onTermination: nil)
+    }
+
     @discardableResult
     public func finishUpgrade(bundle: Bundle = .main, onTermination: (@Sendable (Int32) -> Void)? = nil) throws
         -> Process

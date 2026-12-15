@@ -241,8 +241,8 @@ func TestRealStdioMCPToDurableServiceToSSHHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(listed.Tools) != 21 {
-		t.Fatalf("MCP tools count %d, expected 21", len(listed.Tools))
+	if len(listed.Tools) != 24 {
+		t.Fatalf("MCP tools count %d, expected 24", len(listed.Tools))
 	}
 	fieldsByType := map[string]map[string]any{
 		"decision": {"decision": "Preserve immutable receipts"}, "adr": {"decision": "Use durable local intake"},

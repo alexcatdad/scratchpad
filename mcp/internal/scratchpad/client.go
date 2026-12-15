@@ -61,6 +61,21 @@ type LocalSigningError struct{ Err error }
 
 func (e *LocalSigningError) Error() string { return e.Err.Error() }
 func (e *LocalSigningError) Unwrap() error { return e.Err }
+
+// macOS rotates its default socket on login. Only replace a vanished launchd
+// socket with another macOS default. Custom agent paths stay pinned.
+func signingSocket(saved, inherited string) string {
+	const pattern = "/var/run/com.apple.launchd.?*/Listeners"
+	oldDefault, _ := filepath.Match(pattern, saved)
+	currentDefault, _ := filepath.Match(pattern, inherited)
+	if oldDefault && currentDefault && saved != inherited {
+		if _, err := os.Stat(saved); errors.Is(err, os.ErrNotExist) {
+			return inherited
+		}
+	}
+	return saved
+}
+
 func NewClient(c Config) (*Client, error) {
 	if c.SSHAgentSocket != "" && (!filepath.IsAbs(c.SSHAgentSocket) || len(c.SSHAgentSocket) > 4096 || strings.ContainsAny(c.SSHAgentSocket, "\x00\r\n")) {
 		return nil, errors.New("SSH agent socket must be an absolute path")
@@ -120,7 +135,11 @@ func (c *Client) rawWithHTTP(ctx context.Context, httpClient *http.Client, metho
 	if err != nil {
 		return err
 	}
+	workEdit := method == http.MethodPost && path == "/work"
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		if workEdit && (res.StatusCode >= 500 || res.StatusCode == http.StatusRequestTimeout || res.StatusCode == http.StatusTooManyRequests) {
+			return &APIError{Code: "SERVICE_UNAVAILABLE", Message: "Work delivery is temporarily unavailable."}
+		}
 		var envelope struct {
 			Error APIError `json:"error"`
 		}
@@ -128,7 +147,13 @@ func (c *Client) rawWithHTTP(ctx context.Context, httpClient *http.Client, metho
 			envelope.Error.Status = res.StatusCode
 			return &envelope.Error
 		}
+		if workEdit {
+			return &APIError{Code: "SERVER_INCOMPATIBLE", Message: "Server did not accept the work edit."}
+		}
 		return &HTTPStatusError{Status: res.StatusCode}
+	}
+	if workEdit && !json.Valid(data) {
+		return &APIError{Code: "SERVER_INCOMPATIBLE", Message: "Invalid work revision response."}
 	}
 	if out != nil && len(data) > 0 {
 		decoder := json.NewDecoder(bytes.NewReader(data))
@@ -222,14 +247,20 @@ func (c *Client) authenticate(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", errors.New("invalid signing proof")
 	}
-	cmd := exec.CommandContext(ctx, "ssh-keygen", "-Y", "sign", "-f", c.Config.SigningKeyPath, "-n", "scratchpad-auth-v2") //nolint:gosec // fixed ssh-keygen sign invocation; the key path is owner configuration
+	signCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(signCtx, "ssh-keygen", "-Y", "sign", "-f", c.Config.SigningKeyPath, "-n", "scratchpad-auth-v2") //nolint:gosec // fixed ssh-keygen sign invocation; the key path is owner configuration
+	cmd.WaitDelay = time.Second
 	if c.Config.SSHAgentSocket != "" {
-		cmd.Env = append(cmd.Environ(), "SSH_AUTH_SOCK="+c.Config.SSHAgentSocket)
+		cmd.Env = append(cmd.Environ(), "SSH_AUTH_SOCK="+signingSocket(c.Config.SSHAgentSocket, os.Getenv("SSH_AUTH_SOCK")))
 	}
 	cmd.Stdin = bytes.NewReader(proof)
 	signature, err := cmd.Output()
 	if err != nil {
-		return "", &LocalSigningError{fmt.Errorf("sign challenge (unlock your SSH agent/key): %w", err)}
+		if signCtx.Err() != nil {
+			err = signCtx.Err()
+		}
+		return "", &LocalSigningError{fmt.Errorf("SSH signing failed, check the selected key and SSH agent socket: %w", err)}
 	}
 	var session struct {
 		Token               string    `json:"accessToken"`

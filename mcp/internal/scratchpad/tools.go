@@ -151,6 +151,10 @@ func (c *Client) capture(ctx context.Context, kind string, common Common, payloa
 		return nil, out, err
 	}
 	out.Outcome = string(result.Outcome)
+	// Older collectors also return saved_pending for terminal receipts.
+	if result.Receipt.State == localcapture.ReceiptRejected || result.Receipt.State == localcapture.ReceiptDiscarded {
+		return nil, out, fmt.Errorf("capture %s (receipt %s). Check get-capture-receipt before retrying", result.Receipt.State, result.Receipt.ReceiptID)
+	}
 	out.Receipt, err = jsonObject(result.Receipt)
 	if err != nil {
 		return nil, CaptureResult{}, err
@@ -259,6 +263,7 @@ func NewServerWithVersion(c *Client, version string) *mcp.Server {
 	registerCaptures(s, c)
 	registerCaptureReceipts(s, c)
 	registerAI(s, c)
+	registerWork(s, c)
 	type ContextInput struct {
 		Scope
 		Version      *int `json:"version,omitempty" jsonschema:"Omit for legacy context; version 2 requests bounded compact context on the Go backend"`
@@ -398,9 +403,9 @@ func NewServerWithVersion(c *Client, version string) *mcp.Server {
 
 func registerCaptureReceipts(server *mcp.Server, c *Client) {
 	type Input struct {
-		ReceiptID string `json:"receiptId" jsonschema:"Local capture receipt ID returned by a record_* tool"`
+		ReceiptID string `json:"receiptId" jsonschema:"Local receipt ID returned by a record_* tool or save_work"`
 	}
-	mcp.AddTool(server, &mcp.Tool{Name: "get_capture_receipt", Description: "Look up the local delivery state for a durable capture receipt"}, func(ctx context.Context, _ *mcp.CallToolRequest, input Input) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(server, &mcp.Tool{Name: "get_capture_receipt", Description: "Look up the local delivery state for a capture or work receipt"}, func(ctx context.Context, _ *mcp.CallToolRequest, input Input) (*mcp.CallToolResult, any, error) {
 		if c.CaptureService == nil {
 			return nil, nil, errors.New("local capture service is unavailable")
 		}

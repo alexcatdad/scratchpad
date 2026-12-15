@@ -48,8 +48,8 @@ scratchpad status
 scratchpad tools
 ```
 
-It never starts the capture service; start it from the app's menu bar panel or
-turn on **Start capture service at login** in **General**. For Claude Code
+The bundled CLI asks macOS to start the service on demand. After a manual
+stop, choose **Start Capture Service** in the menu bar panel. For Claude Code
 and Codex, `scratchpad hooks print --agent claude-code|codex` prints hooks that
 record mistake signals, and the [`scratchpad-memory` skill](skills/scratchpad-memory/SKILL.md)
 teaches the agent to call the command. See the

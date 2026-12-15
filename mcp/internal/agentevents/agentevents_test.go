@@ -85,6 +85,7 @@ func TestNormalizeCodex(t *testing.T) {
 		{"command failed", `{` + base + `,"hook_event_name":"PostToolUse","tool_name":"Bash","tool_use_id":"call_1","tool_input":{"command":"ls /nonexistent-dir"},"tool_response":{"exit_code":1,"stderr":"ls: /nonexistent-dir: No such file or directory"}}`, true, Event{Kind: KindToolFailure, Tool: &Tool{
 			Name: "Bash", Input: json.RawMessage(`{"command":"ls /nonexistent-dir"}`), Error: "Exit code 1\nls: /nonexistent-dir: No such file or directory",
 		}}},
+		{"failed command output stays private", `{` + base + `,"hook_event_name":"PostToolUse","tool_name":"Bash","tool_response":{"exit_code":1,"output":"synthetic private output"}}`, true, Event{Kind: KindToolFailure, Tool: &Tool{Name: "Bash", Error: "Exit code 1"}}},
 		{"command succeeded", `{` + base + `,"hook_event_name":"PostToolUse","tool_name":"Bash","tool_input":{"command":"echo ok"},"tool_response":{"exit_code":0,"output":"ok"}}`, false, Event{}},
 		{"mcp tool error", `{` + base + `,"hook_event_name":"PostToolUse","tool_name":"mcp__fs__read","tool_input":{"path":"x"},"tool_response":{"isError":true,"error":"not found"}}`, true, Event{Kind: KindToolFailure, Tool: &Tool{
 			Name: "mcp__fs__read", Input: json.RawMessage(`{"path":"x"}`), Error: "not found",

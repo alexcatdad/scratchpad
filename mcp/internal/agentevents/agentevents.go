@@ -245,7 +245,6 @@ func codexToolFailure(response json.RawMessage) (string, bool) {
 		Success       *bool           `json:"success"`
 		IsError       bool            `json:"isError"`
 		Stderr        string          `json:"stderr"`
-		Output        string          `json:"output"`
 		Error         json.RawMessage `json:"error"`
 	}
 	if json.Unmarshal(response, &result) != nil {
@@ -262,9 +261,6 @@ func codexToolFailure(response json.RawMessage) (string, bool) {
 	message := text(result.Error)
 	if message == "" {
 		message = result.Stderr
-	}
-	if message == "" {
-		message = result.Output
 	}
 	if code != nil && *code != 0 {
 		message = strings.TrimSpace(fmt.Sprintf("Exit code %d\n%s", *code, message))

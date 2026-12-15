@@ -18,6 +18,22 @@ enum AppIdentity {
 }
 
 @main
+enum ScratchpadEntry {
+    @MainActor static func main() {
+        if CommandLine.arguments.dropFirst().first == "--activate-service" {
+            // LaunchServices may create this instance while the tray is open.
+            // Never construct a second workspace or clear a deliberate stop.
+            do {
+                try ServiceSupervisor().activateOnDemand()
+            } catch {
+                exit(EXIT_FAILURE)
+            }
+            return
+        }
+        ScratchpadApp.main()
+    }
+}
+
 struct ScratchpadApp: App {
     @StateObject private var model = AppModel()
     @Environment(\.openWindow) private var openWindow

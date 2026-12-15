@@ -277,12 +277,13 @@ export function Insights({
               const result = await api<{
                 results: SemanticResult[];
                 indexRequired?: boolean;
+                indexCoverage?: string;
               }>("/search/semantic", post({ ...scope, query, limit: 20 }));
               setResults(result.results);
               setNotice(
                 result.indexRequired
                   ? "Build embeddings for this scope with the current model before searching by meaning."
-                  : `Found ${result.results.length} semantic matches.`,
+                  : `Found ${result.results.length} semantic matches.${result.indexCoverage === "incomplete" ? " Some records have no current embedding and were excluded." : ""}`,
               );
             });
           }}

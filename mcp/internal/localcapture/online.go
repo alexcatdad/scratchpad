@@ -41,7 +41,7 @@ func ValidOnlineRequest(r OnlineRequest) bool {
 		}
 	}
 	if r.Method == "GET" {
-		if u.Path == "/records" || u.Path == "/projects" || u.Path == "/suggestions" || u.Path == "/ai/jobs" {
+		if u.Path == "/activity" || u.Path == "/work" || u.Path == "/records" || u.Path == "/projects" || u.Path == "/suggestions" || u.Path == "/ai/jobs" {
 			return true
 		}
 		return (len(parts) == 2 && parts[0] == "records") || (len(parts) == 3 && parts[0] == "projects" && parts[2] == "context")
@@ -50,6 +50,8 @@ func ValidOnlineRequest(r OnlineRequest) bool {
 		return false
 	}
 	switch u.Path {
+	case "/work":
+		return r.Path == "/work"
 	case "/projects/resolve", "/projects/resolve-explicit", "/search/semantic", "/rag/retrieve", "/ai/jobs", "/summaries/export":
 		return true
 	}
@@ -65,6 +67,9 @@ func (c *IPCClient) OnlineRequest(ctx context.Context, req OnlineRequest) (Onlin
 func (r *Runtime) OnlineRequest(ctx context.Context, req OnlineRequest) (OnlineResponse, error) {
 	if !ValidOnlineRequest(req) {
 		return OnlineResponse{}, ErrConflictSentinel
+	}
+	if req.Method == "POST" && req.Path == "/work" {
+		return r.saveWork(ctx, req.Body)
 	}
 	r.mu.Lock()
 	stopped, quiescing := r.stopped, r.quiescing
@@ -97,7 +102,11 @@ func (r *Runtime) OnlineRequest(ctx context.Context, req OnlineRequest) (OnlineR
 		r.noteConnectionFor(generation, code, err)
 		return OnlineResponse{}, err
 	}
-	if !r.noteConnectionFor(generation, "", nil) {
+	var code DeliveryCode
+	if out.ErrorCode == "AUTH_INVALID" || out.ErrorCode == "AUTH_REQUIRED" {
+		code = DeliveryAuthentication
+	}
+	if !r.noteConnectionFor(generation, code, nil) {
 		return OnlineResponse{}, ErrConflictSentinel
 	}
 	return out, nil

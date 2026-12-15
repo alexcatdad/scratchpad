@@ -19,20 +19,24 @@ struct ConnectionPage: View {
                             model.configuration.serverURL = $0
                             model.clearDiscoveredKeys()
                         }), prompt: Text("https://scratchpad.example.com"))
-                LabeledContent("Status") {
-                    let server = model.presentation.rows.first { $0.title == "Server" }
-                    HStack(spacing: 6) {
-                        StatusIcon(tone: server?.tone ?? .off)
-                        Text(
-                            [server?.value, model.status?.serverVersion.map { "server \($0)" }].compactMap { $0 }
-                                .joined(separator: " · "))
+                if model.hasConnectionDraft {
+                    LabeledContent("Status", value: "Unsaved changes")
+                } else {
+                    LabeledContent("Status") {
+                        let server = model.presentation.rows.first { $0.title == "Server" }
+                        HStack(spacing: 6) {
+                            StatusIcon(tone: server?.tone ?? .off)
+                            Text(
+                                [server?.value, model.status?.serverVersion.map { "server \($0)" }].compactMap { $0 }
+                                    .joined(separator: " · "))
+                        }
                     }
                 }
             } header: {
                 Text("Server")
             } footer: {
                 Text(
-                    "Link GitHub in the server dashboard first. Scratchpad then finds keys on this Mac that the server accepts."
+                    "Use a key enrolled directly on your server or synchronized from your linked GitHub account."
                 )
             }
 
@@ -72,7 +76,13 @@ struct ConnectionPage: View {
             }
 
             Section("Account") {
-                if let verified = model.verified {
+                if model.hasConnectionDraft {
+                    Text("Connect with a selected key or use Verify and Save in Advanced to apply the changes.")
+                    Button("Revert Changes") {
+                        model.configuration = model.savedConfiguration
+                        model.clearDiscoveredKeys()
+                    }
+                } else if let verified = model.verified {
                     LabeledContent("Signed in") {
                         HStack(spacing: 6) {
                             StatusIcon(tone: .ok); Text("Verified \(ReceiptLabels.when(verified.verifiedAt))")
@@ -87,9 +97,7 @@ struct ConnectionPage: View {
                 HStack {
                     Spacer()
                     Button("Check Again") { model.verifyConnection() }
-                        .disabled(
-                            model.configuration.serverURL.isEmpty || model.configuration.credentialFingerprint.isEmpty
-                                || model.busy)
+                        .disabled(!model.canCheckConnection)
                 }
             }
 
@@ -111,13 +119,15 @@ struct ConnectionPage: View {
                         Text("The same settings as scratchpad connect in Terminal.").font(.caption).foregroundStyle(
                             .secondary)
                         Spacer()
-                        Button("Save") { model.saveConfiguration() }.disabled(model.busy)
+                        Button("Verify and Save") { model.saveConfiguration() }
+                            .disabled(model.busy || model.configuration == model.savedConfiguration)
                     }
                 }
             }
         }
         .formStyle(.grouped)
         .navigationTitle("Connection")
+        .disabled(model.busy)
         .onAppear { model.loadConfiguration() }
     }
 }
@@ -234,7 +244,10 @@ struct GeneralPage: View {
             "Status: \(model.presentation.word)",
             "Lifecycle: \(model.status?.lifecycle ?? "unavailable")",
             "Connection: \(model.status?.connection?.effectiveState() ?? "unknown")",
-            "Waiting: \(model.status.map { $0.pending + $0.blocked + $0.rejected + $0.needsSelection } ?? 0)",
+            "Captures waiting: \(model.status?.pending ?? 0)",
+            "Captures needing review: \(model.status.map { $0.blocked + $0.rejected + $0.needsSelection } ?? 0)",
+            "Agent events pending: \(model.status?.pendingAgentEvents ?? 0), held: \(model.status?.heldAgentEvents ?? 0)",
+            "Work pending: \(model.status?.pendingWork ?? 0), held: \(model.status?.heldWork ?? 0), rejected: \(model.status?.rejectedWork ?? 0)",
             "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)",
         ]
         NSPasteboard.general.clearContents()

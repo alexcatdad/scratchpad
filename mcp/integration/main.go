@@ -104,8 +104,8 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	if len(listed.Tools) != 21 {
-		return fmt.Errorf("expected 21 tools, got %d", len(listed.Tools))
+	if len(listed.Tools) != 24 {
+		return fmt.Errorf("expected 24 tools, got %d", len(listed.Tools))
 	}
 	if *phase == "questions" {
 		if *questionProjectID == "" {

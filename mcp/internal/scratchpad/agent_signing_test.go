@@ -107,6 +107,19 @@ func TestSSHChallengeUsesConfiguredAgentWithoutPrivateKeyFile(t *testing.T) {
 	}
 }
 
+func TestSigningSocketOnlyReplacesMissingLaunchdDefault(t *testing.T) {
+	const old = "/var/run/com.apple.launchd.scratchpad-old/Listeners"
+	const current = "/var/run/com.apple.launchd.scratchpad-current/Listeners"
+	const custom = "/tmp/custom.sock"
+	for _, tc := range []struct{ saved, inherited, want string }{
+		{old, current, current}, {custom, current, custom}, {old, custom, old}, {old, "", old}, {"", current, ""},
+	} {
+		if got := signingSocket(tc.saved, tc.inherited); got != tc.want {
+			t.Errorf("%v got %q", tc, got)
+		}
+	}
+}
+
 func TestClientRejectsInvalidAgentSocket(t *testing.T) {
 	for _, socket := range []string{"relative.sock", "/tmp/agent\n.sock", "/tmp/agent\r.sock", "/tmp/agent\x00.sock", "/" + strings.Repeat("x", 4096)} {
 		if _, err := NewClient(Config{URL: "https://scratchpad.invalid", SSHAgentSocket: socket}); err == nil {

@@ -2664,6 +2664,11 @@
                     },
                     "indexRequired": {
                       "type": "boolean"
+                    },
+                    "indexCoverage": {
+                      "type": "string",
+                      "enum": ["complete", "incomplete"],
+                      "description": "Coverage of eligible sources when an index is available. An incomplete index can omit matches."
                     }
                   }
                 }
@@ -3764,6 +3769,164 @@
         }
       }
     },
+    "/api/v1/work": {
+      "get": {
+        "operationId": "get_work",
+        "summary": "List current work or revision history",
+        "description": "Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+            }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["todo", "active", "blocked", "done", "open"]
+            }
+          },
+          {
+            "name": "history",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "compact",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkPage"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      },
+      "post": {
+        "operationId": "post_work",
+        "summary": "Create or update a task with durable replay and optimistic concurrency",
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRevision"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/api/v1/activity": {
+      "get": {
+        "operationId": "get_activity",
+        "summary": "Read recent agent activity and evidence for recurring tool failures",
+        "description": "Returns the latest 50 stored events for one opted-in project, newest first. Summaries exclude event bodies, tool input and errors. An opted-out project returns enabled false and empty lists.",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitySummary"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/v1/agent-events": {
       "post": {
         "operationId": "post_agent_events",
@@ -4789,6 +4952,298 @@
           }
         },
         "description": "Server-owned complete inputs, separate from display citations. Absent on historical artifacts with unknown provenance; such artifacts cannot be retrieved or reviewed as suggestions."
+      },
+      "WorkStatus": {
+        "type": "string",
+        "enum": ["todo", "active", "blocked", "done"]
+      },
+      "WorkEdit": {
+        "type": "object",
+        "description": "Supply title and omit id for creation. For edits include id and expectedVersion, or use If-Match instead of expectedVersion. Omitted task fields persist. Empty optional strings clear values. Agent and sessionId describe this revision only. Reuse the requestId and identical input for retries.",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+          },
+          "expectedVersion": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Up to 512 UTF-8 bytes",
+            "minLength": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkStatus"
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "Up to 256 UTF-8 bytes"
+          },
+          "branch": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Up to 512 UTF-8 bytes"
+          },
+          "progress": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "Up to 8192 UTF-8 bytes"
+          },
+          "blocker": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "Up to 8192 UTF-8 bytes"
+          },
+          "nextAction": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "Up to 8192 UTF-8 bytes"
+          },
+          "verification": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "Up to 8192 UTF-8 bytes"
+          },
+          "agent": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Up to 128 UTF-8 bytes"
+          },
+          "sessionId": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Up to 512 UTF-8 bytes"
+          }
+        },
+        "required": ["projectId", "requestId"],
+        "additionalProperties": false
+      },
+      "WorkRevision": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+          },
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Up to 512 UTF-8 bytes",
+            "minLength": 1
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkStatus"
+          },
+          "owner": {
+            "type": "string",
+            "maxLength": 256,
+            "description": "Up to 256 UTF-8 bytes"
+          },
+          "branch": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Up to 512 UTF-8 bytes"
+          },
+          "progress": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "Up to 8192 UTF-8 bytes"
+          },
+          "blocker": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "Up to 8192 UTF-8 bytes"
+          },
+          "nextAction": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "Up to 8192 UTF-8 bytes"
+          },
+          "verification": {
+            "type": "string",
+            "maxLength": 8192,
+            "description": "Up to 8192 UTF-8 bytes"
+          },
+          "agent": {
+            "type": "string",
+            "maxLength": 128,
+            "description": "Up to 128 UTF-8 bytes"
+          },
+          "sessionId": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Up to 512 UTF-8 bytes"
+          },
+          "actor": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["user", "agent"]
+              },
+              "credentialFingerprint": {
+                "type": "string"
+              }
+            },
+            "required": ["kind", "credentialFingerprint"]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "truncatedFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "version",
+          "title",
+          "status",
+          "owner",
+          "branch",
+          "progress",
+          "blocker",
+          "nextAction",
+          "verification",
+          "agent",
+          "sessionId",
+          "actor",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "WorkPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkRevision"
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        },
+        "required": ["items"]
+      },
+      "ActivityEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+          },
+          "agent": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "tool": {
+            "type": "string"
+          }
+        },
+        "required": ["id", "agent", "sessionId", "kind", "occurredAt"]
+      },
+      "ActivityWarning": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 2
+          },
+          "message": {
+            "type": "string"
+          },
+          "eventIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2
+          }
+        },
+        "required": ["tool", "count", "message", "eventIds"]
+      },
+      "ActivitySummary": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityEvent"
+            },
+            "maxItems": 50
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityWarning"
+            }
+          }
+        },
+        "required": ["projectId", "enabled", "events", "warnings"]
       },
       "AgentEvent": {
         "type": "object",

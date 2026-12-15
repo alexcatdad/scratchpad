@@ -88,6 +88,7 @@ private struct SmokeEmptyResponse: Decodable, Sendable {}
     #expect(status?.keyAvailable == true)
     #expect(status?.storageAvailable == true)
     #expect(status?.queueSchemaVersion == 1)
+    #expect(try client.status().configured == false)
 
     let initialConfiguration = try client.call("get_configuration", body: EmptyBody(), as: ConfigurationResult.self)
     #expect(initialConfiguration.configuration.serverURL.isEmpty)
@@ -100,6 +101,7 @@ private struct SmokeEmptyResponse: Decodable, Sendable {}
     try client.saveConfiguration(configuration)
     let savedConfiguration = try client.call("get_configuration", body: EmptyBody(), as: ConfigurationResult.self)
     #expect(savedConfiguration.configuration == configuration)
+    #expect(try client.status().configured == true)
 
     var changedConfiguration = configuration
     changedConfiguration.serverURL = "http://127.0.0.1:2"

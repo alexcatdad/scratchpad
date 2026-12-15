@@ -133,8 +133,8 @@ and a fresh crash report; an older crash report does not explain a new incident.
 
 ## Command and capture service check
 
-The `scratchpad` command never starts the capture service and never talks to the
-server directly; with the service stopped it says so and exits. Verify source
+The bundled `scratchpad` command can activate the real collector on demand.
+Standalone test binaries and custom sockets skip activation. Verify source
 changes without replacing the running app:
 
 ```sh

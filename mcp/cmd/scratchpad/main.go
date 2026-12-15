@@ -4,9 +4,8 @@
 // validation and its output match the MCP server's. Each call
 // is a short-lived process, so it always runs the installed version.
 //
-// It never starts the capture service: a process started from a sandboxed
-// agent shell would inherit the sandbox. When the service is stopped it says
-// so and exits; the app (launchd) starts the service.
+// The bundled CLI asks macOS to activate a missing service so a sandboxed
+// agent shell cannot pass its restrictions on to the collector.
 package main
 
 import (
@@ -93,18 +92,19 @@ type statusClient interface {
 	Status(ctx context.Context) (localcapture.ServiceStatus, error)
 }
 
-// requireService fails with an actionable message instead of starting the
-// collector from this (possibly sandboxed) process.
 func requireService(ctx context.Context, client statusClient) error {
-	probe, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	if _, err := client.Status(probe); err != nil {
-		if errors.Is(err, localcapture.ErrServiceStoppedSentinel) {
-			return errors.New("the Scratchpad capture service is not running; choose Start Capture Service in the Scratchpad menu bar panel, then retry")
-		}
-		return fmt.Errorf("the Scratchpad capture service is unavailable; open Scratchpad to inspect it: %w", err)
+	status, err := serviceStatus(ctx, client.Status, activateService)
+	if err != nil {
+		return err
 	}
-	return nil
+	switch status.Lifecycle {
+	case localcapture.LifecycleRunning, localcapture.LifecyclePaused:
+		return nil
+	case localcapture.LifecycleStopped:
+		return errors.New("collection is stopped; choose Start Capture Service in Scratchpad")
+	default:
+		return errors.New("capture service is restarting; retry after the upgrade completes")
+	}
 }
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, open sessionFactory) int {
@@ -246,7 +246,7 @@ func listTools(ctx context.Context, session *mcp.ClientSession, args []string, s
 }
 
 type statusReader interface {
-	statusClient
+	StatusWithEvents(context.Context) (localcapture.ServiceStatus, error)
 	GetConfiguration(ctx context.Context) (localcapture.ServiceConfiguration, error)
 }
 
@@ -255,7 +255,7 @@ type statusReader interface {
 func printStatus(ctx context.Context, client statusReader, stdout, stderr io.Writer) int {
 	probe, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	status, err := client.Status(probe)
+	status, err := serviceStatus(probe, client.StatusWithEvents, activateService)
 	if err != nil {
 		fmt.Fprintf(stderr, "scratchpad: capture service unavailable: %v\n", err)
 		return 1

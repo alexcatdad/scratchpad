@@ -3,6 +3,9 @@ package main
 import (
 	"bytes"
 	"context"
+	"net"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -40,6 +43,32 @@ func TestConnectRejectsBadArgumentsBeforeTouchingKeys(t *testing.T) {
 		var out, errOut bytes.Buffer
 		if code := run(context.Background(), append([]string{"connect"}, args...), nil, &out, &errOut, nil); code != 2 || out.Len() != 0 {
 			t.Errorf("connect %v = %d, stdout %q", args, code, out.String())
+		}
+	}
+}
+
+func TestExplicitAgentSocketNeverFallsBack(t *testing.T) {
+	dir, err := os.MkdirTemp("/tmp", "sp-agent-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	t.Setenv("HOME", dir)
+	for _, name := range []string{"preferred", "inherited"} {
+		socket, err := net.Listen("unix", filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = socket.Close() })
+	}
+	t.Setenv("SSH_AUTH_SOCK", filepath.Join(dir, "inherited"))
+	preferred := filepath.Join(dir, "preferred")
+	if got := agentSockets(preferred); len(got) != 1 || got[0] != preferred {
+		t.Fatal("explicit agent socket was not pinned")
+	}
+	for _, path := range []string{dir, filepath.Join(dir, "missing")} {
+		if got := agentSockets(path); len(got) != 0 {
+			t.Fatal("invalid agent socket fell back to another agent")
 		}
 	}
 }
