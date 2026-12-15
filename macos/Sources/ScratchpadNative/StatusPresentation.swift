@@ -6,7 +6,7 @@ import MenubarKit
 /// Tones and rows are MenubarKit's, so the tray and panel read them directly.
 public struct StatusPresentation: Equatable, Sendable {
     public enum Action: Equatable, Sendable {
-        case startService, restartService, resumeSyncing, checkAgain, reconnect, reviewCaptures
+        case startService, restartService, resumeSyncing, checkAgain, reconnect, showDiagnostics
     }
 
     public typealias Tone = StatusTone
@@ -30,7 +30,7 @@ public struct StatusPresentation: Equatable, Sendable {
         case .resumeSyncing: "Resume Syncing"
         case .checkAgain: "Try Again Now"
         case .reconnect: "Reconnect…"
-        case .reviewCaptures: "Show Diagnostics"
+        case .showDiagnostics: "Show Diagnostics"
         case nil: nil
         }
     }
@@ -47,7 +47,6 @@ public struct StatusPresentation: Equatable, Sendable {
             return
         }
         let waiting = status.pending
-        let attention = status.blocked + status.rejected + status.needsSelection
         let pendingEvents = status.pendingAgentEvents ?? 0
         let heldEvents = status.heldAgentEvents ?? 0
         let pendingWork = status.pendingWork ?? 0
@@ -77,8 +76,14 @@ public struct StatusPresentation: Equatable, Sendable {
         default: serverRow = Row(title: "Server", value: "Checking", tone: .off)
         }
         var rows = [serviceRow, serverRow, waitingRow]
-        if attention > 0 {
-            rows.append(Row(title: "Needs review", value: Self.captures(attention), tone: .warning))
+        if status.rejected > 0 {
+            rows.append(Row(title: "Failed deliveries", value: Self.captures(status.rejected), tone: .warning))
+        }
+        if status.blocked > 0 {
+            rows.append(Row(title: "Blocked", value: Self.captures(status.blocked), tone: .warning))
+        }
+        if status.needsSelection > 0 {
+            rows.append(Row(title: "Missing project", value: Self.captures(status.needsSelection), tone: .warning))
         }
         if pendingEvents > 0 || heldEvents > 0 {
             rows.append(
@@ -139,12 +144,22 @@ public struct StatusPresentation: Equatable, Sendable {
                     tone: .error, word: "Server outdated", headline: "Server needs an update",
                     detail: "Captures are saved on this Mac until the server is updated.", action: nil, rows: rows)
             case "connected":
-                if attention > 0 {
+                if status.rejected > 0 {
                     self.init(
-                        tone: .warning, word: "Needs you",
-                        headline: "\(Self.captures(attention)) need\(attention == 1 ? "s" : "") you",
-                        detail: "Run scratchpad queue to review local captures.",
-                        action: .reviewCaptures, rows: rows)
+                        tone: .warning, word: "Delivery failed",
+                        headline: status.rejected == 1 ? "1 failed delivery" : "\(status.rejected) failed deliveries",
+                        detail: "The server rejected these captures. New captures still sync automatically.",
+                        action: .showDiagnostics, rows: rows)
+                } else if status.blocked > 0 {
+                    self.init(
+                        tone: .warning, word: "Blocked", headline: "\(Self.captures(status.blocked)) blocked",
+                        detail: "Delivery is on hold. The affected captures are saved on this Mac.",
+                        action: .showDiagnostics, rows: rows)
+                } else if status.needsSelection > 0 {
+                    self.init(
+                        tone: .warning, word: "Missing project", headline: "Choose a project",
+                        detail: "Scratchpad couldn’t identify the destination project.",
+                        action: .showDiagnostics, rows: rows)
                 } else if rejectedWork > 0 || heldWork > 0 {
                     self.init(
                         tone: .warning, word: "Review work", headline: "Work updates need review",

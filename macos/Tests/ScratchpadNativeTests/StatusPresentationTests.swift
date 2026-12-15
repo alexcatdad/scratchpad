@@ -6,12 +6,13 @@ import Testing
 private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
 private func status(
-    lifecycle: String = "running", pending: Int = 0, blocked: Int = 0, needsSelection: Int = 0,
+    lifecycle: String = "running", pending: Int = 0, blocked: Int = 0, rejected: Int = 0,
+    needsSelection: Int = 0,
     keyAvailable: Bool = true, storageAvailable: Bool? = true, connection: String? = "connected"
 ) -> ServiceStatus {
     let checkedAt = ISO8601DateFormatter().string(from: now.addingTimeInterval(-5))
     return ServiceStatus(
-        lifecycle: lifecycle, pending: pending, blocked: blocked, rejected: 0, needsSelection: needsSelection,
+        lifecycle: lifecycle, pending: pending, blocked: blocked, rejected: rejected, needsSelection: needsSelection,
         keyAvailable: keyAvailable, storageAvailable: storageAvailable, lastDelivery: nil,
         connection: connection.map { ConnectionObservation(state: $0, checkedAt: checkedAt) }, queueSchemaVersion: 1
     )
@@ -94,11 +95,20 @@ private func present(_ value: ServiceStatus?, update: ServiceUpdateState = .curr
     #expect(p.word == "Cannot save")
 }
 
-@Test func capturesWithoutProjectNeedReview() {
+@Test func failedDeliveriesAreSeparateFromBlockedAndUnassignedCaptures() {
+    let p = present(status(blocked: 2, rejected: 3, needsSelection: 1))
+    #expect(p.headline == "3 failed deliveries")
+    #expect(p.rows.suffix(3).map(\.title) == ["Failed deliveries", "Blocked", "Missing project"])
+    #expect(p.action == .showDiagnostics)
+    #expect(present(status(rejected: 1)).headline == "1 failed delivery")
+    #expect(present(status(blocked: 1)).headline == "1 capture blocked")
+}
+
+@Test func capturesWithoutProjectOfferSelection() {
     let p = present(status(needsSelection: 1))
     #expect(p.tone == .warning)
-    #expect(p.headline == "1 capture needs you")
-    #expect(p.action == .reviewCaptures)
+    #expect(p.headline == "Choose a project")
+    #expect(p.action == .showDiagnostics)
 }
 
 @Test func staleConnectionIsShownAsChecking() {

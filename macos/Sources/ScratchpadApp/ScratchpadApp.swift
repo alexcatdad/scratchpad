@@ -104,7 +104,7 @@ func runStatusAction(_ action: StatusPresentation.Action, model: AppModel, openW
     case .resumeSyncing: model.setLifecycle("resume_delivery")
     case .checkAgain: model.verifyConnection()
     case .reconnect: showWorkspace(.connection, model: model, openWindow: openWindow)
-    case .reviewCaptures: showWorkspace(.general, model: model, openWindow: openWindow)
+    case .showDiagnostics: showWorkspace(.general, model: model, openWindow: openWindow)
     }
 }
 

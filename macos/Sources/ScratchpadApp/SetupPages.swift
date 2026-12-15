@@ -141,6 +141,26 @@ struct GeneralPage: View {
 
     var body: some View {
         Form {
+            if let status = model.status, status.blocked + status.rejected + status.needsSelection > 0 {
+                Section("Delivery diagnostics") {
+                    if status.rejected > 0 {
+                        LabeledContent("Rejected by server", value: String(status.rejected))
+                        Text("The server declined delivery. These captures remain on this Mac and won’t retry.")
+                            .font(.callout)
+                        Text("scratchpad queue list rejected").font(.callout.monospaced()).textSelection(.enabled)
+                    }
+                    if status.blocked > 0 {
+                        LabeledContent("Blocked", value: String(status.blocked))
+                        Text("scratchpad queue list blocked").font(.callout.monospaced()).textSelection(.enabled)
+                    }
+                    if status.needsSelection > 0 {
+                        LabeledContent("Missing project", value: String(status.needsSelection))
+                        Text("scratchpad queue list needs_selection").font(.callout.monospaced()).textSelection(
+                            .enabled)
+                    }
+                }
+            }
+
             Section("Background") {
                 Toggle(isOn: $loginEnabled) {
                     Text("Start capture service at login")
@@ -173,11 +193,6 @@ struct GeneralPage: View {
                     }
                 }
                 LabeledContent("Server", value: serverVersionLabel)
-                if let status = model.status, status.blocked + status.rejected + status.needsSelection > 0 {
-                    LabeledContent("Review local captures") {
-                        Text("scratchpad queue").font(.callout.monospaced()).textSelection(.enabled)
-                    }
-                }
                 HStack {
                     Spacer()
                     if case .restartNeeded = model.serviceUpdate {
@@ -245,7 +260,9 @@ struct GeneralPage: View {
             "Lifecycle: \(model.status?.lifecycle ?? "unavailable")",
             "Connection: \(model.status?.connection?.effectiveState() ?? "unknown")",
             "Captures waiting: \(model.status?.pending ?? 0)",
-            "Captures needing review: \(model.status.map { $0.blocked + $0.rejected + $0.needsSelection } ?? 0)",
+            "Rejected by server (server_rejected): \(model.status?.rejected ?? 0)",
+            "Blocked captures: \(model.status?.blocked ?? 0)",
+            "Missing project: \(model.status?.needsSelection ?? 0)",
             "Agent events pending: \(model.status?.pendingAgentEvents ?? 0), held: \(model.status?.heldAgentEvents ?? 0)",
             "Work pending: \(model.status?.pendingWork ?? 0), held: \(model.status?.heldWork ?? 0), rejected: \(model.status?.rejectedWork ?? 0)",
             "macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)",
