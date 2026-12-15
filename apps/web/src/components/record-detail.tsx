@@ -102,10 +102,10 @@ export function RecordDetail({
   }
   return (
     <aside className="detail" aria-label="Record detail">
-      <button className="close-detail" type="button" onClick={onClose}>
+      <pl-button className="close-detail" type="button" onClick={onClose}>
         Close
-      </button>
-      <span className="record-type">{label(record.type)}</span>
+      </pl-button>
+      <pl-badge>{label(record.type)}</pl-badge>
       <h2 ref={heading} tabIndex={-1}>
         {metadata.displayTitle || record.title}
       </h2>
@@ -114,7 +114,7 @@ export function RecordDetail({
         {new Date(record.recordedAt).toLocaleString("en")}
       </p>
       <div className="action-row">
-        <button
+        <pl-button
           type="button"
           onClick={() => {
             void navigator.clipboard
@@ -128,11 +128,9 @@ export function RecordDetail({
           }}
         >
           {copied ? "Link copied" : "Copy link"}
-        </button>
+        </pl-button>
         {metadata.tags?.map((tag) => (
-          <span className="record-type" key={tag}>
-            #{tag}
-          </span>
+          <pl-badge key={tag}>#{tag}</pl-badge>
         ))}
       </div>
       {metadata.archived && <p>Archived from project context.</p>}
@@ -145,10 +143,10 @@ export function RecordDetail({
       )}
       {Object.entries(record.payload).map(([key, value]) =>
         key === "legacyOriginal" ? (
-          <details key={key}>
-            <summary>Original imported entry</summary>
+          <pl-collapsible key={key}>
+            <span slot="trigger">Original imported entry</span>
             <Json value={value} />
-          </details>
+          </pl-collapsible>
         ) : (
           <section key={key}>
             <h3>{label(key.replace(/([a-z])([A-Z])/g, "$1 $2"))}</h3>
@@ -157,18 +155,14 @@ export function RecordDetail({
         ),
       )}
       <dl className="provenance">
-        <div>
-          <dt>Authority</dt>
-          <dd>{label(record.authority)}</dd>
-        </div>
-        <div>
-          <dt>Confidence</dt>
-          <dd>{label(record.confidence)}</dd>
-        </div>
+        <dt>Authority</dt>
+        <dd>{label(record.authority)}</dd>
+        <dt>Confidence</dt>
+        <dd>{label(record.confidence)}</dd>
       </dl>
       {record.confidenceReason && <p>{record.confidenceReason}</p>}
-      <details>
-        <summary>Capture provenance</summary>
+      <pl-collapsible>
+        <span slot="trigger">Capture provenance</span>
         <p>Captured {new Date(record.recordedAt).toLocaleString("en")}</p>
         {record.happenedAt && <p>Occurred {record.happenedAt}</p>}
         {record.provenance && (
@@ -186,7 +180,7 @@ export function RecordDetail({
           </>
         )}
         <small className="break-word">{record.id}</small>
-      </details>
+      </pl-collapsible>
       <section>
         <h3>Decision chain and relationships</h3>
         {detail.relationships.length ? (
@@ -203,7 +197,7 @@ export function RecordDetail({
                 · {label(link.status)} · {label(link.authority)}
               </p>
               {link.note && <p>{link.note}</p>}
-              <button
+              <pl-button
                 type="button"
                 onClick={() =>
                   onNavigate(
@@ -214,11 +208,11 @@ export function RecordDetail({
                 }
               >
                 Open related record
-              </button>
+              </pl-button>
               {link.status === "suggested" && (
                 <div className="action-row">
                   {["accept", "reject"].map((action) => (
-                    <button
+                    <pl-button
                       key={action}
                       type="button"
                       disabled={busy}
@@ -235,7 +229,7 @@ export function RecordDetail({
                       }
                     >
                       {label(action)} relationship
-                    </button>
+                    </pl-button>
                   ))}
                 </div>
               )}
@@ -244,8 +238,8 @@ export function RecordDetail({
         ) : (
           <p className="quiet">No relationships recorded.</p>
         )}
-        <details>
-          <summary>Link another record</summary>
+        <pl-collapsible>
+          <span slot="trigger">Link another record</span>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -260,11 +254,10 @@ export function RecordDetail({
                 .catch((reason: Error) => setError(reason.message));
             }}
           >
-            <label>
+            <pl-input name="query" required>
               Find related record
-              <input name="query" required />
-            </label>
-            <button type="submit">Find records</button>
+            </pl-input>
+            <pl-button type="submit">Find records</pl-button>
           </form>
           <form
             onSubmit={(e) => {
@@ -284,61 +277,54 @@ export function RecordDetail({
               );
             }}
           >
-            <label>
-              Related record
-              <select
-                aria-label="Related record"
-                required
-                value={target}
-                onChange={(e) => setTarget(e.target.value)}
-              >
-                <option value="">Choose a record</option>
-                {matches.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              This record
-              <select name="type" aria-label="Relationship type">
-                {relationshipTypes.map((type) => (
-                  <option key={type} value={type}>
-                    {label(type)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Relationship note
-              <textarea name="note" />
-            </label>
-            <button disabled={busy || !target} type="submit">
+            <pl-select
+              placeholder="Choose a record"
+              required
+              value={target}
+              onpl-change={(e) => setTarget(e.detail.value)}
+            >
+              <span slot="label">Related record</span>
+
+              {matches.map((r) => (
+                <pl-option key={r.id} value={r.id}>
+                  {r.title}
+                </pl-option>
+              ))}
+            </pl-select>
+            <pl-select name="type" value={relationshipTypes[0]}>
+              <span slot="label">Relationship type</span>
+              {relationshipTypes.map((type) => (
+                <pl-option key={type} value={type}>
+                  {label(type)}
+                </pl-option>
+              ))}
+            </pl-select>
+            <pl-textarea name="note">Relationship note</pl-textarea>
+            <pl-button disabled={busy || !target} type="submit">
               Add relationship
-            </button>
+            </pl-button>
           </form>
-        </details>
+        </pl-collapsible>
       </section>
       <section>
         <h3>History</h3>
         <p>Captured {new Date(record.recordedAt).toLocaleString("en")}</p>
         {detail.revisions.map((revision) => (
-          <details key={revision.id}>
-            <summary>
+          <pl-collapsible key={revision.id}>
+            <span slot="trigger">
               {new Date(revision.createdAt).toLocaleString("en")} ·{" "}
               {revision.reason || "Metadata updated"}
-            </summary>
+            </span>
             <h3>Before</h3>
             <Json value={revision.previous} />
             <h3>After</h3>
             <Json value={revision.next} />
             <h3>Changed by</h3>
             <Json value={revision.actor} />
-          </details>
+          </pl-collapsible>
         ))}
-        <details>
-          <summary>Edit display title</summary>
+        <pl-collapsible>
+          <span slot="trigger">Edit display title</span>
           <form
             key={`${record.id}-${metadata.version}`}
             onSubmit={(e) => {
@@ -363,44 +349,30 @@ export function RecordDetail({
               );
             }}
           >
-            <label>
+            <pl-input
+              name="displayTitle"
+              value={metadata.displayTitle || record.title}
+              maxlength="500"
+              required
+            >
               Display title
-              <input
-                name="displayTitle"
-                defaultValue={metadata.displayTitle || record.title}
-                maxLength={500}
-                required
-              />
-            </label>
-            <label>
+            </pl-input>
+            <pl-input name="tags" value={metadata.tags?.join(", ")}>
               Tags, separated by commas
-              <input name="tags" defaultValue={metadata.tags?.join(", ")} />
-            </label>
-            <label>
+            </pl-input>
+            <pl-textarea name="curatedSummary" value={metadata.curatedSummary}>
               Curated summary
-              <textarea
-                name="curatedSummary"
-                defaultValue={metadata.curatedSummary}
-              />
-            </label>
-            <label>
-              Reason for change
-              <input name="reason" />
-            </label>
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                name="archived"
-                defaultChecked={metadata.archived}
-              />
+            </pl-textarea>
+            <pl-input name="reason">Reason for change</pl-input>
+            <pl-checkbox name="archived" checked={metadata.archived}>
               Archive from project context
-            </label>
-            <button type="submit" disabled={busy}>
+            </pl-checkbox>
+            <pl-button type="submit" disabled={busy}>
               Save title
-            </button>
+            </pl-button>
           </form>
           <small>Original capture remains unchanged.</small>
-        </details>
+        </pl-collapsible>
       </section>
       <section>
         <h3>Evidence</h3>
@@ -426,8 +398,8 @@ export function RecordDetail({
         ) : (
           <p className="quiet">No evidence attached.</p>
         )}
-        <details>
-          <summary>Add evidence</summary>
+        <pl-collapsible>
+          <span slot="trigger">Add evidence</span>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -440,52 +412,46 @@ export function RecordDetail({
               );
             }}
           >
-            <label>
-              Evidence kind
-              <select name="kind" aria-label="Evidence kind">
-                {[
-                  "url",
-                  "git_commit",
-                  "pull_request",
-                  "issue",
-                  "file",
-                  "conversation",
-                  "test",
-                  "deployment",
-                  "other",
-                ].map((kind) => (
-                  <option key={kind} value={kind}>
-                    {label(kind)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
+            <pl-select name="kind" value="url">
+              <span slot="label">Evidence kind</span>
+              {[
+                "url",
+                "git_commit",
+                "pull_request",
+                "issue",
+                "file",
+                "conversation",
+                "test",
+                "deployment",
+                "other",
+              ].map((kind) => (
+                <pl-option key={kind} value={kind}>
+                  {label(kind)}
+                </pl-option>
+              ))}
+            </pl-select>
+            <pl-input name="reference" required maxlength="4000">
               Reference
-              <input name="reference" required maxLength={4000} />
-            </label>
-            <label>
-              Description
-              <input name="description" />
-            </label>
-            <button type="submit" disabled={busy}>
+            </pl-input>
+            <pl-input name="description">Description</pl-input>
+            <pl-button type="submit" disabled={busy}>
               Save evidence
-            </button>
+            </pl-button>
           </form>
-        </details>
+        </pl-collapsible>
       </section>
-      <details>
-        <summary>Original capture</summary>
+      <pl-collapsible>
+        <span slot="trigger">Original capture</span>
         <Json value={record} />
-      </details>
-      <details>
-        <summary>Audit trail ({detail.audit.length})</summary>
+      </pl-collapsible>
+      <pl-collapsible>
+        <span slot="trigger">Audit trail ({detail.audit.length})</span>
         {detail.audit.map((event) => (
-          <details key={event.id}>
-            <summary>
+          <pl-collapsible key={event.id}>
+            <span slot="trigger">
               {label(event.action)} ·{" "}
               {new Date(event.createdAt).toLocaleString("en")}
-            </summary>
+            </span>
             <Json
               value={{
                 actor: event.actor,
@@ -493,9 +459,9 @@ export function RecordDetail({
                 next: event.next,
               }}
             />
-          </details>
+          </pl-collapsible>
         ))}
-      </details>
+      </pl-collapsible>
       {error && (
         <p role="alert" className="error">
           {error}

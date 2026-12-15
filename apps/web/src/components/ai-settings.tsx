@@ -104,150 +104,147 @@ export function AiSettings() {
             });
           }}
         >
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              name="enabled"
-              defaultChecked={configuration.enabled}
-            />
+          <pl-checkbox name="enabled" checked={configuration.enabled}>
             Enable AI processing
-          </label>
-          <label>
-            OpenAI-compatible base URL
-            <input
+          </pl-checkbox>
+          <div className="field">
+            <pl-input
               type="url"
               name="baseUrl"
               required
-              defaultValue={configuration.baseUrl}
-            />
+              value={configuration.baseUrl}
+            >
+              OpenAI-compatible base URL
+            </pl-input>
             <small>
               Used for the LLM, and for embeddings unless a separate endpoint is
               set below.
             </small>
-          </label>
-          <label>
-            Separate embeddings endpoint
-            <input
+          </div>
+          <div className="field">
+            <pl-input
               type="url"
               name="embeddingBaseUrl"
               placeholder="Same as the base URL"
-              defaultValue={configuration.embeddingBaseUrl}
-            />
+              value={configuration.embeddingBaseUrl}
+            >
+              Separate embeddings endpoint
+            </pl-input>
             <small>
               Optional. The API key is sent only to the base URL, never to this
               endpoint.
             </small>
-          </label>
+          </div>
           <div className="form-grid">
-            <label>
+            <pl-input name="model" required value={configuration.model}>
               LLM model
-              <input name="model" required defaultValue={configuration.model} />
-            </label>
-            <label>
+            </pl-input>
+            <pl-input
+              name="embeddingModel"
+              required
+              value={configuration.embeddingModel}
+            >
               Embedding model
-              <input
-                name="embeddingModel"
-                required
-                defaultValue={configuration.embeddingModel}
-              />
-            </label>
-            <label>
+            </pl-input>
+            <pl-input
+              name="embeddingDimensions"
+              type="number"
+              min="1"
+              max="16384"
+              required
+              value={String(configuration.embeddingDimensions)}
+            >
               Embedding dimensions
-              <input
-                name="embeddingDimensions"
-                type="number"
-                min="1"
-                max="16384"
-                required
-                defaultValue={configuration.embeddingDimensions}
-              />
-            </label>
-            <label>
-              Analysis interval (minutes)
-              <input
+            </pl-input>
+            <div className="field">
+              <pl-input
                 name="scheduleMinutes"
                 type="number"
                 min="0"
                 max="43200"
                 required
-                defaultValue={configuration.scheduleMinutes}
-              />
+                value={String(configuration.scheduleMinutes)}
+              >
+                Analysis interval (minutes)
+              </pl-input>
               <small>Use 0 for manual processing only.</small>
-            </label>
-            <label>
+            </div>
+            <pl-input
+              name="similarityThreshold"
+              type="number"
+              step="0.01"
+              min="0"
+              max="1"
+              required
+              value={String(configuration.similarityThreshold ?? 0.85)}
+            >
               Similarity threshold
-              <input
-                name="similarityThreshold"
-                type="number"
-                step="0.01"
-                min="0"
-                max="1"
-                required
-                defaultValue={configuration.similarityThreshold ?? 0.85}
-              />
-            </label>
-            <label>
-              Provider API key
-              <input
+            </pl-input>
+            <div className="field">
+              <pl-input
                 name="apiKey"
                 type="password"
-                autoComplete="new-password"
+                autocomplete="new-password"
                 placeholder={
                   configuration.apiKeyConfigured
                     ? "Key stored; leave blank to keep"
                     : "Optional for local providers"
                 }
-              />
+              >
+                Provider API key
+              </pl-input>
               <small>
                 Stored keys are never shown here or included in exports.
               </small>
-            </label>
-            <label>
-              Request timeout (seconds)
-              <input
+            </div>
+            <div className="field">
+              <pl-input
                 name="requestTimeoutSeconds"
                 type="number"
                 min="5"
                 max="3600"
                 required
-                defaultValue={configuration.requestTimeoutSeconds ?? 600}
-              />
+                value={String(configuration.requestTimeoutSeconds ?? 600)}
+              >
+                Request timeout (seconds)
+              </pl-input>
               <small>
                 Allow enough time for your local model to finish a request.
               </small>
-            </label>
-            <label>
-              Reasoning effort
-              <select
+            </div>
+            <div className="field">
+              <pl-select
                 name="reasoningEffort"
-                defaultValue={configuration.reasoningEffort ?? "none"}
+                value={configuration.reasoningEffort ?? "none"}
               >
-                <option value="default">Provider default</option>
-                <option value="none">None</option>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-                <option value="xhigh">Extra high</option>
-              </select>
+                <span slot="label">Reasoning effort</span>
+                <pl-option value="default">Provider default</pl-option>
+                <pl-option value="none">None</pl-option>
+                <pl-option value="low">Low</pl-option>
+                <pl-option value="medium">Medium</pl-option>
+                <pl-option value="high">High</pl-option>
+                <pl-option value="xhigh">Extra high</pl-option>
+              </pl-select>
               <small>
                 Choose provider default if your model does not support this
                 option.
               </small>
-            </label>
-            <label>
-              Maximum output tokens
-              <input
+            </div>
+            <div className="field">
+              <pl-input
                 name="maxOutputTokens"
                 type="number"
                 min="256"
                 max="32768"
                 required
-                defaultValue={configuration.maxOutputTokens ?? 4096}
-              />
+                value={String(configuration.maxOutputTokens ?? 4096)}
+              >
+                Maximum output tokens
+              </pl-input>
               <small>
                 Longer outputs need more time, especially on local models.
               </small>
-            </label>
+            </div>
           </div>
           <fieldset>
             <legend>Analysis types</legend>
@@ -261,26 +258,23 @@ export function AiSettings() {
               "pattern",
               "recommendation",
             ].map((mode) => (
-              <label className="checkbox" key={mode}>
-                <input
-                  type="checkbox"
-                  name="analysisModes"
-                  value={mode}
-                  defaultChecked={
-                    configuration.analysisModes?.includes(mode) ?? true
-                  }
-                />
+              <pl-checkbox
+                key={mode}
+                name="analysisModes"
+                value={mode}
+                checked={configuration.analysisModes?.includes(mode) ?? true}
+              >
                 {mode
                   .replaceAll("_", " ")
                   .replace(/^./, (letter) => letter.toUpperCase())}
-              </label>
+              </pl-checkbox>
             ))}
           </fieldset>
           <div className="action-row">
-            <button type="submit" className="primary" disabled={busy}>
+            <pl-button type="submit" variant="primary" disabled={busy}>
               Save AI settings
-            </button>
-            <button
+            </pl-button>
+            <pl-button
               type="button"
               disabled={busy}
               onClick={() =>
@@ -293,9 +287,10 @@ export function AiSettings() {
               }
             >
               Test saved provider
-            </button>
+            </pl-button>
             {configuration.apiKeyConfigured && (
-              <button
+              <pl-button
+                destructive
                 type="button"
                 disabled={busy}
                 onClick={() =>
@@ -314,7 +309,7 @@ export function AiSettings() {
                 }
               >
                 Remove provider key
-              </button>
+              </pl-button>
             )}
           </div>
         </form>
@@ -385,18 +380,17 @@ export function OwnerSettings() {
                 .catch((reason: Error) => setError(reason.message));
             }}
           >
-            <label>
+            <pl-input
+              name="displayName"
+              required
+              maxlength="500"
+              value={data.profile.displayName}
+            >
               Owner display name
-              <input
-                name="displayName"
-                required
-                maxLength={500}
-                defaultValue={data.profile.displayName}
-              />
-            </label>
-            <button type="submit" disabled={busy}>
+            </pl-input>
+            <pl-button type="submit" disabled={busy}>
               Save profile
-            </button>
+            </pl-button>
           </form>
           <h3>Public GitHub profile</h3>
           <p>
@@ -430,7 +424,8 @@ export function OwnerSettings() {
                 Last retrieved:{" "}
                 {new Date(data.profile.github.fetchedAt).toLocaleString()}
               </p>
-              <button
+              <pl-button
+                destructive
                 type="button"
                 disabled={busy}
                 onClick={() => {
@@ -452,7 +447,7 @@ export function OwnerSettings() {
                 }}
               >
                 Unlink GitHub profile
-              </button>
+              </pl-button>
             </div>
           )}
           <form
@@ -479,22 +474,21 @@ export function OwnerSettings() {
                 .finally(() => setBusy(false));
             }}
           >
-            <label>
+            <pl-input
+              key={data.profile.github?.username ?? "unlinked"}
+              name="githubUsername"
+              required
+              maxlength="39"
+              value={data.profile.github?.username ?? ""}
+              autocomplete="off"
+            >
               GitHub username
-              <input
-                key={data.profile.github?.username ?? "unlinked"}
-                name="githubUsername"
-                required
-                maxLength={39}
-                defaultValue={data.profile.github?.username ?? ""}
-                autoComplete="off"
-              />
-            </label>
-            <button disabled={busy} type="submit">
+            </pl-input>
+            <pl-button disabled={busy} type="submit">
               {data.profile.github
                 ? "Refresh GitHub profile"
                 : "Link GitHub profile"}
-            </button>
+            </pl-button>
           </form>
         </>
       )}

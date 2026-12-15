@@ -108,20 +108,21 @@ export function AuthScreen({
           }}
         >
           {enroll && (
-            <label>
-              Setup or recovery token
-              <input
+            <div className="field">
+              <pl-input
                 value={token}
-                onChange={(event) => setToken(event.target.value)}
+                onpl-input={(event) => setToken(event.detail.value)}
                 type="password"
                 required
-                autoComplete="off"
-              />
+                autocomplete="off"
+              >
+                Setup or recovery token
+              </pl-input>
               <small>
                 Generate a single-use token with the administrator command on
                 your server.
               </small>
-            </label>
+            </div>
           )}
           {error && (
             <p role="alert" className="error">
@@ -130,14 +131,14 @@ export function AuthScreen({
           )}
           {githubConfigured && (
             <>
-              <button
+              <pl-button
                 type="button"
-                className="primary"
+                variant="primary"
                 disabled={busy || (enroll && !token.trim())}
                 onClick={() => void githubSignIn()}
               >
                 {recovery ? "Recover with GitHub" : "Sign in with GitHub"}
-              </button>
+              </pl-button>
               {recovery && (
                 <p>
                   Recovery replaces the linked GitHub account and ends its
@@ -148,17 +149,17 @@ export function AuthScreen({
               {enroll && <p>Passkeys are optional when using GitHub.</p>}
             </>
           )}
-          <button type="submit" className="primary" disabled={busy}>
+          <pl-button type="submit" variant="primary" disabled={busy}>
             {busy
               ? "Authenticating…"
               : enroll
                 ? "Register passkey"
                 : "Sign in with passkey"}
-          </button>
+          </pl-button>
         </form>
         {initialized && (
-          <button
-            className="text-button"
+          <pl-button
+            variant="ghost"
             type="button"
             onClick={() => {
               setRecovery(!recovery);
@@ -166,7 +167,7 @@ export function AuthScreen({
             }}
           >
             {recovery ? "Back to sign in" : "Recover access"}
-          </button>
+          </pl-button>
         )}
         <a className="quiet" href="https://alexcatdad.github.io/scratchpad/">
           Setup documentation

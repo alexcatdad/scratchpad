@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Project, post } from "../lib/api";
-
 import { encodedId } from "../lib/opaque-id";
+import { Dialog } from "./dialog";
 
 const states = {
   todo: "To do",
@@ -64,12 +64,7 @@ function EditTask({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef({ data: "", id: "" });
-  const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = dialog.current;
-    el?.showModal();
-    return () => el?.close();
-  }, []);
+  const dialog = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (task !== original)
       dialog.current
@@ -79,8 +74,9 @@ function EditTask({
   async function save(form: HTMLFormElement) {
     if (busy || conflicts.length) return;
     setError("");
+    const submitted = new FormData(form);
     const body = {
-      ...Object.fromEntries(new FormData(form)),
+      ...Object.fromEntries(submitted),
       ...(task
         ? {
             id: task.id,
@@ -121,7 +117,8 @@ function EditTask({
           const overlaps: Field[] = [];
           const merged = { ...draft };
           for (const key of Object.keys(editable) as Field[]) {
-            const mine = draft[key] ?? "";
+            const mine = String(submitted.get(key) ?? "");
+            merged[key] = mine;
             const value = latest[key] ?? "";
             if (mine === value) continue;
             const before = task[key] ?? "";
@@ -142,17 +139,13 @@ function EditTask({
     }
   }
   return (
-    <dialog
-      className="modal"
-      aria-labelledby="edit-task"
-      ref={dialog}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (!busy) onClose();
-      }}
+    <Dialog
+      title={task ? "Update task" : "New task"}
+      busy={busy}
+      onClose={onClose}
     >
-      <h2 id="edit-task">{task ? "Update task" : "New task"}</h2>
       <form
+        ref={dialog}
         onSubmit={(e) => {
           e.preventDefault();
           void save(e.currentTarget);
@@ -160,59 +153,66 @@ function EditTask({
       >
         <fieldset className="work-fields" disabled={busy}>
           {!task && (
-            <label>
-              Project
-              <select required name="projectId" defaultValue={projectId}>
-                <option value="">Select a project</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <label>
-            Status
-            <select
-              name="status"
-              value={draft.status ?? "todo"}
-              onChange={(e) => setDraft({ ...draft, status: e.target.value })}
+            <pl-select
+              placeholder="Select a project"
+              required
+              name="projectId"
+              value={projectId}
             >
-              {Object.entries(states).map(([v, label]) => (
-                <option key={v} value={v}>
-                  {label}
-                </option>
+              <span slot="label">Project</span>
+
+              {projects.map((p) => (
+                <pl-option key={p.id} value={p.id}>
+                  {p.name}
+                </pl-option>
               ))}
-            </select>
-          </label>
+            </pl-select>
+          )}
+          <pl-select
+            name="status"
+            value={draft.status ?? "todo"}
+            onpl-change={(e) =>
+              setDraft((prev) => ({ ...prev, status: e.detail.value }))
+            }
+          >
+            <span slot="label">Status</span>
+            {Object.entries(states).map(([v, label]) => (
+              <pl-option key={v} value={v}>
+                {label}
+              </pl-option>
+            ))}
+          </pl-select>
           {Object.entries(fields).map(([name, label]) => {
             const value = draft[name as keyof typeof fields] ?? "";
-            return (
-              <label key={name} htmlFor={`task-${name}`}>
+            return ["title", "owner", "branch"].includes(name) ? (
+              <pl-input
+                key={name}
+                ref={(field) => {
+                  if (name === "title") field?.setAttribute("autofocus", "");
+                }}
+                required={name === "title"}
+                id={`task-${name}`}
+                name={name}
+                value={value}
+                onpl-input={(e) =>
+                  setDraft((prev) => ({ ...prev, [name]: e.detail.value }))
+                }
+              >
                 {label}
-                {["title", "owner", "branch"].includes(name) ? (
-                  <input
-                    required={name === "title"}
-                    id={`task-${name}`}
-                    name={name}
-                    value={value}
-                    onChange={(e) =>
-                      setDraft({ ...draft, [name]: e.target.value })
-                    }
-                  />
-                ) : (
-                  <textarea
-                    rows={2}
-                    id={`task-${name}`}
-                    name={name}
-                    value={value}
-                    onChange={(e) =>
-                      setDraft({ ...draft, [name]: e.target.value })
-                    }
-                  />
-                )}
-              </label>
+              </pl-input>
+            ) : (
+              <pl-textarea
+                key={name}
+                rows="2"
+                id={`task-${name}`}
+                name={name}
+                value={value}
+                onpl-input={(e) =>
+                  setDraft((prev) => ({ ...prev, [name]: e.detail.value }))
+                }
+              >
+                {label}
+              </pl-textarea>
             );
           })}
           {task && task !== original && (
@@ -240,7 +240,7 @@ function EditTask({
                       : draft[key] || "(empty)"}
                   </p>
                   <div className="work-tools">
-                    <button
+                    <pl-button
                       type="button"
                       onClick={() => {
                         setDraft({ ...draft, [key]: task[key] ?? "" });
@@ -248,15 +248,15 @@ function EditTask({
                       }}
                     >
                       Use latest
-                    </button>
-                    <button
+                    </pl-button>
+                    <pl-button
                       type="button"
                       onClick={() =>
                         setConflicts(conflicts.filter((k) => k !== key))
                       }
                     >
                       Keep draft
-                    </button>
+                    </pl-button>
                   </div>
                 </div>
               ))}
@@ -268,20 +268,20 @@ function EditTask({
             </p>
           )}
           <div className="action-row">
-            <button type="button" onClick={() => onClose()}>
+            <pl-button type="button" onClick={() => onClose()}>
               Cancel
-            </button>
-            <button
-              className="primary"
+            </pl-button>
+            <pl-button
+              variant="primary"
               type="submit"
               disabled={conflicts.length > 0}
             >
               {busy ? "Saving…" : "Save task"}
-            </button>
+            </pl-button>
           </div>
         </fieldset>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -361,9 +361,9 @@ export function Work({
           <h1>Work</h1>
           <p>Assignments, blockers and handoffs across sessions</p>
         </div>
-        <button
+        <pl-button
           type="button"
-          className="primary"
+          variant="primary"
           disabled={!projects.length}
           onClick={() => {
             setSavedTask(undefined);
@@ -371,41 +371,41 @@ export function Work({
           }}
         >
           New task
-        </button>
+        </pl-button>
       </header>
       <div className="work-tools">
-        <select
-          aria-label="Project"
-          value={projectId}
-          onChange={(e) => onProject(e.target.value)}
+        <pl-select
+          label="Project"
+          value={projectId || " "}
+          onpl-change={(e) => onProject(e.detail.value.trim())}
         >
-          <option value="">All projects</option>
+          <pl-option value=" ">All projects</pl-option>
           {projects.map((p) => (
-            <option key={p.id} value={p.id}>
+            <pl-option key={p.id} value={p.id}>
               {p.name}
-            </option>
+            </pl-option>
           ))}
-        </select>
-        <select
-          aria-label="Show work"
+        </pl-select>
+        <pl-select
+          label="Show work"
           value={filter}
-          onChange={(e) => {
+          onpl-change={(e) => {
             setCursors([]);
             setSavedTask(undefined);
-            setFilter(e.target.value);
+            setFilter(e.detail.value);
           }}
         >
-          <option value="open">Open work</option>
+          <pl-option value="open">Open work</pl-option>
           {Object.entries(states).map(([v, label]) => (
-            <option key={v} value={v}>
+            <pl-option key={v} value={v}>
               {label}
-            </option>
+            </pl-option>
           ))}
-          <option value="history">Activity history</option>
-        </select>
-        <button type="button" onClick={() => setRefresh((n) => n + 1)}>
+          <pl-option value="history">Activity history</pl-option>
+        </pl-select>
+        <pl-button type="button" onClick={() => setRefresh((n) => n + 1)}>
           Refresh
-        </button>
+        </pl-button>
       </div>
       {error && (
         <p className="error" role="alert">
@@ -431,13 +431,15 @@ export function Work({
       {activity?.enabled && (
         <>
           {activity.warnings.map((w) => (
-            <details key={w.tool} className="notice">
-              <summary>{w.message}</summary>
+            <pl-collapsible key={w.tool} className="notice">
+              <span slot="trigger">{w.message}</span>
               <small>Evidence · {w.eventIds.join(", ")}</small>
-            </details>
+            </pl-collapsible>
           ))}
-          <details className="work-events">
-            <summary>Recent agent activity ({activity.events.length})</summary>
+          <pl-collapsible className="work-events">
+            <span slot="trigger">
+              Recent agent activity ({activity.events.length})
+            </span>
             {activity.events.map((e) => (
               <p key={e.id}>
                 <b>{e.agent}</b> · {e.kind.replaceAll("_", " ")} {e.tool} ·{" "}
@@ -448,7 +450,7 @@ export function Work({
                 </small>
               </p>
             ))}
-          </details>
+          </pl-collapsible>
         </>
       )}
       {!page && !error && <p role="status">Loading work…</p>}
@@ -469,7 +471,7 @@ export function Work({
             <span>{t.owner || "Unassigned"}</span>
             <small>{t.branch}</small>
             {filter !== "history" && (
-              <button
+              <pl-button
                 type="button"
                 onClick={() => {
                   setSavedTask(undefined);
@@ -477,7 +479,7 @@ export function Work({
                 }}
               >
                 Update
-              </button>
+              </pl-button>
             )}
           </div>
           <h2 className="work-title">{t.title}</h2>
@@ -490,10 +492,10 @@ export function Work({
               ),
           )}
           <footer className="work-tools">
-            <button type="button" onClick={() => onMemory(t.projectId)}>
+            <pl-button type="button" onClick={() => onMemory(t.projectId)}>
               {projects.find((p) => p.id === t.projectId)?.name ?? "Project"}{" "}
               memory
-            </button>
+            </pl-button>
             <small>
               {t.agent || t.actor.kind} · v{t.version} ·{" "}
               {new Date(t.updatedAt).toLocaleString("en")}
@@ -503,17 +505,20 @@ export function Work({
       ))}
       <div className="work-tools">
         {cursor && (
-          <button
+          <pl-button
             type="button"
             onClick={() => setCursors((c) => c.slice(0, -1))}
           >
             Previous
-          </button>
+          </pl-button>
         )}
         {next && (
-          <button type="button" onClick={() => setCursors((c) => [...c, next])}>
+          <pl-button
+            type="button"
+            onClick={() => setCursors((c) => [...c, next])}
+          >
             Next
-          </button>
+          </pl-button>
         )}
       </div>
       {edit && (
@@ -636,9 +641,9 @@ export function Overview({
           </button>
         ))}
         {!work.items.length && <p>No open tasks.</p>}
-        <button type="button" className="text-button" onClick={onWork}>
+        <pl-button type="button" variant="ghost" onClick={onWork}>
           {work.nextCursor ? "View all work" : "Manage work"}
-        </button>
+        </pl-button>
       </div>
       {projectId && (
         <div>

@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { label, type Project, types } from "../lib/api";
 import { type DashboardSearch, filterNames } from "../lib/dashboard";
 
@@ -10,10 +11,12 @@ export function MemoryFilters({
   projects: Project[];
   onApply: (search: DashboardSearch) => void;
 }) {
+  const filters = useRef<HTMLFormElement>(null);
   const active = filterNames.filter((name) => search[name]);
   return (
     <>
       <form
+        ref={filters}
         className="filters"
         onSubmit={(event) => {
           event.preventDefault();
@@ -25,52 +28,46 @@ export function MemoryFilters({
         }}
       >
         <div className="search-row">
-          <label className="search-field">
+          <pl-input
+            className="search-field"
+            name="q"
+            placeholder="Search decisions, findings, questions…"
+            value={search.q ?? ""}
+          >
             Search your memory
-            <input
-              name="q"
-              placeholder="Search decisions, findings, questions…"
-              defaultValue={search.q}
-            />
-          </label>
-          <button type="submit" className="primary">
+          </pl-input>
+          <pl-button type="submit" variant="primary">
             Search
-          </button>
+          </pl-button>
         </div>
         <div className="filter-row">
-          <label>
-            Project
-            <select
-              name="projectId"
-              aria-label="Project"
-              defaultValue={search.projectId ?? ""}
-              onChange={(event) => event.currentTarget.form?.requestSubmit()}
-            >
-              <option value="">All projects</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Record type
-            <select
-              name="type"
-              aria-label="Record type"
-              defaultValue={search.type ?? ""}
-              onChange={(event) => event.currentTarget.form?.requestSubmit()}
-            >
-              <option value="">All types</option>
-              {types.map((type) => (
-                <option key={type} value={type}>
-                  {label(type)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <details
+          <pl-select
+            name="projectId"
+            value={search.projectId ?? " "}
+            onpl-change={() => filters.current?.requestSubmit()}
+          >
+            <span slot="label">Project</span>
+            <pl-option value=" ">All projects</pl-option>
+            {projects.map((p) => (
+              <pl-option key={p.id} value={p.id}>
+                {p.name}
+              </pl-option>
+            ))}
+          </pl-select>
+          <pl-select
+            name="type"
+            value={search.type ?? " "}
+            onpl-change={() => filters.current?.requestSubmit()}
+          >
+            <span slot="label">Record type</span>
+            <pl-option value=" ">All types</pl-option>
+            {types.map((type) => (
+              <pl-option key={type} value={type}>
+                {label(type)}
+              </pl-option>
+            ))}
+          </pl-select>
+          <pl-collapsible
             className="advanced-filters"
             open={
               active.some(
@@ -78,66 +75,58 @@ export function MemoryFilters({
               ) || undefined
             }
           >
-            <summary>More filters</summary>
+            <span slot="trigger">More filters</span>
             <div className="form-grid">
-              <label>
+              <pl-input name="tag" value={search.tag ?? ""}>
                 Tag
-                <input name="tag" defaultValue={search.tag} />
-              </label>
-              <label>
+              </pl-input>
+              <pl-input name="branch" value={search.branch ?? ""}>
                 Git branch
-                <input name="branch" defaultValue={search.branch} />
-              </label>
-              <label>
+              </pl-input>
+              <pl-date-picker name="from" value={search.from ?? ""}>
                 From date (UTC)
-                <input type="date" name="from" defaultValue={search.from} />
-              </label>
-              <label>
+              </pl-date-picker>
+              <pl-date-picker name="to" value={search.to ?? ""}>
                 Through date (UTC)
-                <input type="date" name="to" defaultValue={search.to} />
-              </label>
-              <label>
-                Lifecycle
-                <select name="status" defaultValue={search.status ?? ""}>
-                  <option value="">All statuses</option>
-                  {[
-                    "active",
-                    "superseded",
-                    "partially_superseded",
-                    "archived",
-                  ].map((value) => (
-                    <option key={value} value={value}>
-                      {label(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Record authority
-                <select name="authority" defaultValue={search.authority ?? ""}>
-                  <option value="">All authorities</option>
-                  {[
-                    "explicit",
-                    "observed",
-                    "inferred",
-                    "derived",
-                    "suggested",
-                  ].map((value) => (
-                    <option key={value} value={value}>
-                      {label(value)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              </pl-date-picker>
+              <pl-select name="status" value={search.status ?? " "}>
+                <span slot="label">Lifecycle</span>
+                <pl-option value=" ">All statuses</pl-option>
+                {[
+                  "active",
+                  "superseded",
+                  "partially_superseded",
+                  "archived",
+                ].map((value) => (
+                  <pl-option key={value} value={value}>
+                    {label(value)}
+                  </pl-option>
+                ))}
+              </pl-select>
+              <pl-select name="authority" value={search.authority ?? " "}>
+                <span slot="label">Record authority</span>
+                <pl-option value=" ">All authorities</pl-option>
+                {[
+                  "explicit",
+                  "observed",
+                  "inferred",
+                  "derived",
+                  "suggested",
+                ].map((value) => (
+                  <pl-option key={value} value={value}>
+                    {label(value)}
+                  </pl-option>
+                ))}
+              </pl-select>
             </div>
-            <button type="submit">Apply filters</button>
-          </details>
+            <pl-button type="submit">Apply filters</pl-button>
+          </pl-collapsible>
         </div>
       </form>
       {active.length > 0 && (
         <section className="active-filters" aria-label="Active filters">
           {active.map((name) => (
-            <button
+            <pl-button
               type="button"
               key={name}
               aria-label={`Remove ${name === "projectId" ? "project" : name} filter`}
@@ -148,15 +137,11 @@ export function MemoryFilters({
                   "Project")
                 : `${name === "q" ? "Search" : label(name)}: ${search[name]}`}{" "}
               ×
-            </button>
+            </pl-button>
           ))}
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => onApply({})}
-          >
+          <pl-button type="button" variant="ghost" onClick={() => onApply({})}>
             Clear filters
-          </button>
+          </pl-button>
         </section>
       )}
     </>

@@ -74,46 +74,34 @@ export function ProjectDefaults() {
               .finally(() => setBusy(false));
           }}
         >
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              name="mirroring"
-              defaultChecked={defaults.repoMirroring.enabled}
-            />
+          <pl-checkbox
+            name="mirroring"
+            checked={defaults.repoMirroring.enabled}
+          >
             Allow repository mirroring by default
-          </label>
+          </pl-checkbox>
           <fieldset>
             <legend>Default mirror types</legend>
             {types.map((type) => (
-              <label key={type} className="checkbox">
-                <input
-                  type="checkbox"
-                  name="mirrorTypes"
-                  value={type}
-                  defaultChecked={defaults.repoMirroring.recordTypes.includes(
-                    type,
-                  )}
-                />
+              <pl-checkbox
+                key={type}
+                name="mirrorTypes"
+                value={type}
+                checked={defaults.repoMirroring.recordTypes.includes(type)}
+              >
                 {label(type)}
-              </label>
+              </pl-checkbox>
             ))}
           </fieldset>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              name="aiProcessing"
-              defaultChecked={defaults.aiProcessing}
-            />
+          <pl-checkbox name="aiProcessing" checked={defaults.aiProcessing}>
             Allow AI processing by default
-          </label>
-          <label className="checkbox">
-            <input
-              type="checkbox"
-              name="crossProject"
-              defaultChecked={defaults.crossProjectAnalysis}
-            />
+          </pl-checkbox>
+          <pl-checkbox
+            name="crossProject"
+            checked={defaults.crossProjectAnalysis}
+          >
             Include new projects in cross-project analysis
-          </label>
+          </pl-checkbox>
           <p className="quiet">
             AI permissions allow records to be sent to your configured provider
             when AI is enabled.
@@ -121,22 +109,19 @@ export function ProjectDefaults() {
           <fieldset>
             <legend>Default enabled capture types</legend>
             {types.map((type) => (
-              <label key={type} className="checkbox">
-                <input
-                  type="checkbox"
-                  name="enabledTypes"
-                  value={type}
-                  defaultChecked={(
-                    defaults.enabledRecordTypes ?? types
-                  ).includes(type)}
-                />
+              <pl-checkbox
+                key={type}
+                name="enabledTypes"
+                value={type}
+                checked={(defaults.enabledRecordTypes ?? types).includes(type)}
+              >
                 {label(type)}
-              </label>
+              </pl-checkbox>
             ))}
           </fieldset>
-          <button type="submit" disabled={busy}>
+          <pl-button type="submit" disabled={busy}>
             Save project defaults
-          </button>
+          </pl-button>
         </form>
       )}
     </section>

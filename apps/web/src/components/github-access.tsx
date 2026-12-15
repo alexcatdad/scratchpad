@@ -62,26 +62,26 @@ export function GithubAccess({
       )}
       {notice && <p role="status">{notice}</p>}
       {!status ? (
-        <button
+        <pl-button
           type="button"
           disabled={busy}
           onClick={() => void perform(refresh)}
         >
           Retry loading GitHub access
-        </button>
+        </pl-button>
       ) : !status.configured ? (
         <p>
           The administrator has not configured GitHub sign-in. Passkeys and
           independent machine keys remain available.
         </p>
       ) : !status.binding ? (
-        <button
+        <pl-button
           type="button"
           disabled={busy}
           onClick={() => void perform(() => signInWithGithub("link"))}
         >
           Link GitHub account
-        </button>
+        </pl-button>
       ) : (
         <>
           <p>
@@ -108,7 +108,7 @@ export function GithubAccess({
               {status.lastSyncError}
             </p>
           )}
-          <button
+          <pl-button
             type="button"
             disabled={busy}
             onClick={() =>
@@ -127,7 +127,7 @@ export function GithubAccess({
             }
           >
             Synchronize keys
-          </button>
+          </pl-button>
           <ul className="credential-list">
             {status.keys.map((key) => (
               <li key={key.fingerprint}>
@@ -140,7 +140,7 @@ export function GithubAccess({
                       : "Eligible after possession proof"}
                   </small>
                 </div>
-                <button
+                <pl-button
                   type="button"
                   disabled={busy}
                   aria-label={`${key.blocked ? "Unblock key" : "Block key"} ${key.fingerprint}`}
@@ -160,7 +160,7 @@ export function GithubAccess({
                   }
                 >
                   {key.blocked ? "Unblock key" : "Block key"}
-                </button>
+                </pl-button>
               </li>
             ))}
           </ul>
@@ -182,7 +182,7 @@ export function GithubAccess({
             none, add one below or use administrator recovery from the sign-in
             screen.
           </p>
-          <button
+          <pl-button
             type="button"
             disabled={busy}
             onClick={() =>
@@ -194,25 +194,26 @@ export function GithubAccess({
             }
           >
             Sign in again with passkey
-          </button>
-          <button
+          </pl-button>
+          <pl-button
             type="button"
             disabled={busy}
             onClick={() => void perform(() => signInWithGithub("login"))}
           >
             Sign in again with GitHub
-          </button>
+          </pl-button>
           {status.freshAuthenticationRequired && (
             <p>Sign in again before replacing the account.</p>
           )}
-          <button
+          <pl-button
             type="button"
             disabled={busy}
             onClick={() => void perform(() => signInWithGithub("replace"))}
           >
             Replace GitHub account
-          </button>
-          <button
+          </pl-button>
+          <pl-button
+            destructive
             type="button"
             disabled={busy}
             onClick={() =>
@@ -228,7 +229,7 @@ export function GithubAccess({
             }
           >
             Disconnect GitHub
-          </button>
+          </pl-button>
         </>
       )}
     </section>

@@ -186,14 +186,14 @@ function Dashboard() {
           <h1>Scratchpad</h1>
           <p role="status">{error || "Opening your memory…"}</p>
           {error && (
-            <button
+            <pl-button
               type="button"
               onClick={() =>
                 void authenticate().catch((e: Error) => setError(e.message))
               }
             >
               Retry
-            </button>
+            </pl-button>
           )}
         </div>
       </main>
@@ -220,36 +220,27 @@ function Dashboard() {
         </a>
         <nav aria-label="Main navigation">
           {views.map((name) => (
-            <button
+            <pl-sidebar-item
               key={name}
-              type="button"
-              className={tab === name ? "active" : ""}
-              aria-current={tab === name ? "page" : undefined}
+              selected={tab === name}
               onClick={() => changeTab(name)}
             >
-              <NavIcon name={name} />
+              <span slot="icon">
+                <NavIcon name={name} />
+              </span>
               {name}
-            </button>
+            </pl-sidebar-item>
           ))}
         </nav>
         {projects.length > 0 && (
           <nav className="sidebar-projects" aria-label="Projects">
             <h2>Projects</h2>
             {projects.map((project) => (
-              <button
+              <pl-sidebar-item
                 key={project.id}
-                type="button"
-                className={
+                selected={
                   (tab === "Work" || tab === "Memory") &&
                   search.projectId === project.id
-                    ? "active"
-                    : ""
-                }
-                aria-current={
-                  (tab === "Work" || tab === "Memory") &&
-                  search.projectId === project.id
-                    ? "page"
-                    : undefined
                 }
                 onClick={() =>
                   tab === "Work"
@@ -257,9 +248,11 @@ function Dashboard() {
                     : applyFilters({ projectId: project.id })
                 }
               >
-                <span aria-hidden="true">#</span>
+                <span slot="icon" aria-hidden="true">
+                  #
+                </span>
                 {project.name}
-              </button>
+              </pl-sidebar-item>
             ))}
           </nav>
         )}
@@ -270,21 +263,25 @@ function Dashboard() {
               {about.commit ? ` · ${about.commit}` : ""}
             </span>
           )}
-          <a href="https://alexcatdad.github.io/scratchpad/">
-            <NavIcon name="Documentation" />
+          <pl-sidebar-item href="https://alexcatdad.github.io/scratchpad/">
+            <span slot="icon">
+              <NavIcon name="Documentation" />
+            </span>
             Documentation
-          </a>
-          <button
-            type="button"
+          </pl-sidebar-item>
+          <pl-sidebar-item
+            action
             onClick={() =>
               void api("/auth/logout", post({}))
                 .then(authenticate)
                 .catch((e: Error) => setError(e.message))
             }
           >
-            <NavIcon name="Sign out" />
+            <span slot="icon">
+              <NavIcon name="Sign out" />
+            </span>
             Sign out
-          </button>
+          </pl-sidebar-item>
         </div>
       </aside>
       <main className="main-pane" id="main-content">
@@ -301,22 +298,22 @@ function Dashboard() {
         {recordId ? (
           <>
             <div className="reader-toolbar">
-              <button
+              <pl-button
                 type="button"
                 onClick={() => update({ recordId: undefined })}
               >
                 Back to {tab === "Memory" ? "results" : tab.toLowerCase()}
-              </button>
-              <button type="button" onClick={() => setCapture(true)}>
+              </pl-button>
+              <pl-button type="button" onClick={() => setCapture(true)}>
                 New record
-              </button>
+              </pl-button>
             </div>
             {detailError ? (
               <div role="alert" className="error">
                 <p>{detailError}</p>
-                <button type="button" onClick={() => void loadDetail()}>
+                <pl-button type="button" onClick={() => void loadDetail()}>
                   Retry opening record
-                </button>
+                </pl-button>
               </div>
             ) : detail ? (
               <RecordDetail
@@ -387,15 +384,15 @@ function Dashboard() {
                       : "Decisions, findings, and the reasons behind your work."}
                   </p>
                 </div>
-                <button
-                  className="primary"
+                <pl-button
+                  variant="primary"
                   type="button"
                   onClick={() =>
                     projects.length ? setCapture(true) : changeTab("Projects")
                   }
                 >
                   New record
-                </button>
+                </pl-button>
               </header>
               {!recordId &&
                 !loading &&
@@ -419,20 +416,20 @@ function Dashboard() {
                     ? "Loading records…"
                     : `${records.length}${cursor ? "+" : ""} records${selectedProject ? ` in ${selectedProject.name}` : ""}`}
                 </span>
-                <button
+                <pl-button
                   type="button"
-                  className="text-button"
+                  variant="ghost"
                   onClick={() =>
                     update({ view: "Insights", section: "search" })
                   }
                 >
                   Search by meaning (AI)
-                </button>
+                </pl-button>
               </div>
               {error && (
                 <div role="alert" className="error">
                   <p>{error}</p>
-                  <button
+                  <pl-button
                     type="button"
                     onClick={() => {
                       void loadProjects().catch((e: Error) =>
@@ -442,7 +439,7 @@ function Dashboard() {
                     }}
                   >
                     Retry
-                  </button>
+                  </pl-button>
                 </div>
               )}
               <section aria-label="Records" aria-busy={loading}>
@@ -457,7 +454,7 @@ function Dashboard() {
                     }}
                   >
                     <span className="record-meta">
-                      <span className="record-type">{label(record.type)}</span>
+                      <pl-badge>{label(record.type)}</pl-badge>
                       <span className="project-name">
                         {projects.find((p) => p.id === record.projectId)
                           ?.name ?? "Project"}
@@ -497,21 +494,21 @@ function Dashboard() {
                         : "Capture a decision, finding, or question worth remembering."}
                     </p>
                     {filterNames.some((name) => search[name]) && (
-                      <button type="button" onClick={() => applyFilters({})}>
+                      <pl-button type="button" onClick={() => applyFilters({})}>
                         Show all records
-                      </button>
+                      </pl-button>
                     )}
                   </div>
                 )}
                 {cursor && (
-                  <button
+                  <pl-button
                     className="load-more"
                     type="button"
                     disabled={loading}
                     onClick={() => void loadRecords(cursor)}
                   >
                     {loading ? "Loading…" : "Load more"}
-                  </button>
+                  </pl-button>
                 )}
               </section>
             </>

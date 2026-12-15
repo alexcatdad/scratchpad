@@ -51,25 +51,22 @@ export function Projects({
           void create();
         }}
       >
-        <label>
+        <pl-input
+          value={name}
+          onpl-input={(e) => setName(e.detail.value)}
+          required
+          placeholder="My project"
+        >
           Project name
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            required
-            placeholder="My project"
-          />
-        </label>
-        <label>
-          Classification
-          <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="normal">Personal / internal</option>
-            <option value="external">External / client</option>
-          </select>
-        </label>
-        <button type="submit" className="primary">
+        </pl-input>
+        <pl-select value={kind} onpl-change={(e) => setKind(e.detail.value)}>
+          <span slot="label">Classification</span>
+          <pl-option value="normal">Personal / internal</pl-option>
+          <pl-option value="external">External / client</pl-option>
+        </pl-select>
+        <pl-button type="submit" variant="primary">
           Create project
-        </button>
+        </pl-button>
       </form>
       {error && (
         <p className="error" role="alert">
@@ -153,16 +150,16 @@ function ProjectCard({
         </p>
       </div>
       <div className="action-row">
-        <button
-          className="primary"
+        <pl-button
+          variant="primary"
           type="button"
           onClick={() => onOpen(project.id)}
         >
           Open memory
-        </button>
+        </pl-button>
       </div>
       <div className="action-row">
-        <button
+        <pl-button
           type="button"
           onClick={() => {
             setError("");
@@ -170,8 +167,8 @@ function ProjectCard({
           }}
         >
           Project settings
-        </button>
-        <button
+        </pl-button>
+        <pl-button
           type="button"
           onClick={() => {
             setError("");
@@ -179,8 +176,8 @@ function ProjectCard({
           }}
         >
           Edit project
-        </button>
-        <button
+        </pl-button>
+        <pl-button
           type="button"
           onClick={() => {
             setError("");
@@ -194,7 +191,7 @@ function ProjectCard({
           }}
         >
           Show project context
-        </button>
+        </pl-button>
       </div>
       {panel && (
         <Dialog
@@ -225,58 +222,49 @@ function ProjectCard({
                 });
               }}
             >
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  name="mirroring"
-                  defaultChecked={project.settings.repoMirroring.enabled}
-                />
+              <pl-checkbox
+                name="mirroring"
+                checked={project.settings.repoMirroring.enabled}
+              >
                 Allow repository mirroring
-              </label>
+              </pl-checkbox>
               <fieldset>
                 <legend>Record types to mirror</legend>
                 {types.map((type) => (
-                  <label className="checkbox" key={type}>
-                    <input
-                      type="checkbox"
-                      name="mirrorTypes"
-                      value={type}
-                      defaultChecked={project.settings.repoMirroring.recordTypes.includes(
-                        type,
-                      )}
-                    />
+                  <pl-checkbox
+                    key={type}
+                    name="mirrorTypes"
+                    value={type}
+                    checked={project.settings.repoMirroring.recordTypes.includes(
+                      type,
+                    )}
+                  >
                     {label(type)}
-                  </label>
+                  </pl-checkbox>
                 ))}
               </fieldset>
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  name="crossProject"
-                  defaultChecked={project.settings.crossProjectAnalysis}
-                />
+              <pl-checkbox
+                name="crossProject"
+                checked={project.settings.crossProjectAnalysis}
+              >
                 Include in cross-project analysis
-              </label>
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  name="aiProcessing"
-                  defaultChecked={project.settings.aiProcessing}
-                />
+              </pl-checkbox>
+              <pl-checkbox
+                name="aiProcessing"
+                checked={project.settings.aiProcessing}
+              >
                 Allow AI processing for this project
-              </label>
+              </pl-checkbox>
               <p className="quiet">
                 Enabling this sends this project's records to your configured AI
                 provider. Cross-project analysis requires both permissions.
               </p>
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  name="agentEvents"
-                  defaultChecked={project.settings.agentEvents}
-                />
+              <pl-checkbox
+                name="agentEvents"
+                checked={project.settings.agentEvents}
+              >
                 Collect agent activity for this project
-              </label>
+              </pl-checkbox>
               <p className="quiet">
                 Installed hooks can send prompts, failure details and session
                 events to your server. Default retention is 30 days.
@@ -284,23 +272,22 @@ function ProjectCard({
               <fieldset>
                 <legend>Enabled capture types</legend>
                 {types.map((type) => (
-                  <label className="checkbox" key={type}>
-                    <input
-                      type="checkbox"
-                      name="enabledTypes"
-                      value={type}
-                      defaultChecked={
-                        !project.settings.enabledRecordTypes ||
-                        project.settings.enabledRecordTypes.includes(type)
-                      }
-                    />
+                  <pl-checkbox
+                    key={type}
+                    name="enabledTypes"
+                    value={type}
+                    checked={
+                      !project.settings.enabledRecordTypes ||
+                      project.settings.enabledRecordTypes.includes(type)
+                    }
+                  >
                     {label(type)}
-                  </label>
+                  </pl-checkbox>
                 ))}
               </fieldset>
-              <button type="submit" disabled={busy}>
+              <pl-button type="submit" disabled={busy}>
                 Save project settings
-              </button>
+              </pl-button>
             </form>
           )}
           {panel === "edit" && (
@@ -314,28 +301,21 @@ function ProjectCard({
                 );
               }}
             >
-              <label>
+              <pl-input name="name" value={project.name} required>
                 Project display name
-                <input name="name" defaultValue={project.name} required />
-              </label>
-              <label>
-                Project classification
-                <select
-                  name="kind"
-                  aria-label="Project classification"
-                  defaultValue={project.kind}
-                >
-                  <option value="normal">Personal / internal</option>
-                  <option value="external">External / client</option>
-                </select>
-              </label>
+              </pl-input>
+              <pl-select name="kind" value={project.kind}>
+                <span slot="label">Project classification</span>
+                <pl-option value="normal">Personal / internal</pl-option>
+                <pl-option value="external">External / client</pl-option>
+              </pl-select>
               <p>
                 Review mirroring and cross-project settings after changing
                 classification.
               </p>
-              <button type="submit" disabled={busy}>
+              <pl-button type="submit" disabled={busy}>
                 Save project
-              </button>
+              </pl-button>
             </form>
           )}
           {panel === "context" && !context && !error && (
@@ -357,7 +337,7 @@ function ProjectCard({
                   {records.length ? (
                     records.map((record) => (
                       <p key={record.id}>
-                        <button
+                        <pl-button
                           type="button"
                           onClick={() => {
                             setPanel(null);
@@ -365,7 +345,7 @@ function ProjectCard({
                           }}
                         >
                           {record.title}
-                        </button>
+                        </pl-button>
                         <small className="preserve">{record.content}</small>
                         {record.applicability &&
                           record.applicability !== "current" && (

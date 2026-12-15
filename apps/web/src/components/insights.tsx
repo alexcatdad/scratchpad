@@ -188,13 +188,13 @@ export function Insights({
             Find connections, review suggestions, and prepare your next handoff.
           </p>
         </div>
-        <button
+        <pl-button
           type="button"
           disabled={busy}
           onClick={() => void perform(refresh)}
         >
           Refresh insights
-        </button>
+        </pl-button>
       </header>
       {error && (
         <p role="alert" className="error">
@@ -204,9 +204,11 @@ export function Insights({
       {notice && <p role="status">{notice}</p>}
       <nav className="section-nav" aria-label="Insights sections">
         {sections.map(([key, name]) => (
-          <button
+          <pl-button
             type="button"
             key={key}
+            variant={selected === key ? "primary" : "ghost"}
+            size="sm"
             aria-current={selected === key ? "page" : undefined}
             onClick={() => {
               setNotice("");
@@ -214,36 +216,34 @@ export function Insights({
             }}
           >
             {name}
-          </button>
+          </pl-button>
         ))}
       </nav>
       {!aiEnabled && (
         <p className="notice">
           AI is disabled. Browsing and exact search still work.{" "}
-          <button type="button" onClick={onSettings}>
+          <pl-button type="button" onClick={onSettings}>
             Configure AI provider
-          </button>
+          </pl-button>
         </p>
       )}
       <section className="insight-scope">
-        <label>
-          Insight project
-          <select
-            value={projectId}
-            onChange={(event) => {
-              setNotice("");
-              setError("");
-              onProjectChange(event.target.value);
-            }}
-          >
-            <option value="">Across participating projects</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        <pl-select
+          value={projectId || " "}
+          onpl-change={(event) => {
+            setNotice("");
+            setError("");
+            onProjectChange(event.detail.value.trim());
+          }}
+        >
+          <span slot="label">Insight project</span>
+          <pl-option value=" ">Across participating projects</pl-option>
+          {projects.map((project) => (
+            <pl-option key={project.id} value={project.id}>
+              {project.name}
+            </pl-option>
+          ))}
+        </pl-select>
         <p className="quiet">
           {projectId
             ? "This project must allow AI processing in its project settings."
@@ -252,13 +252,13 @@ export function Insights({
           {participating.length === 1 ? "project" : "projects"}.
         </p>
         <div className="action-row" hidden={selected !== "review"}>
-          <button
+          <pl-button
             type="button"
             disabled={busy || !aiEnabled || !participating.length}
             onClick={() => void perform(() => enqueue("analyze"))}
           >
             Analyze memory
-          </button>
+          </pl-button>
         </div>
       </section>
       <section className="settings-section" hidden={selected !== "search"}>
@@ -288,41 +288,40 @@ export function Insights({
             });
           }}
         >
-          <label>
+          <pl-input
+            name="query"
+            placeholder="Why was a project paused?"
+            required
+            maxlength="10000"
+          >
             Meaning to search for
-            <input
-              name="query"
-              placeholder="Why was a project paused?"
-              required
-              maxLength={10000}
-            />
-          </label>
-          <button
+          </pl-input>
+          <pl-button
             type="submit"
             disabled={busy || !aiEnabled || !participating.length}
           >
             Search by meaning
-          </button>
+          </pl-button>
         </form>
-        <details>
-          <summary>Search index</summary>
+        <pl-collapsible>
+          <span slot="trigger">Search index</span>
           <p>
             Build or refresh the index after changing the embedding model. This
             sends eligible records to your configured provider.
           </p>
-          <button
+          <pl-button
             type="button"
             disabled={busy || !aiEnabled || !participating.length}
             onClick={() => void perform(() => enqueue("embed"))}
           >
             Build embeddings
-          </button>
-        </details>
+          </pl-button>
+        </pl-collapsible>
         {results.map(({ record, score }) => (
           <article className="insight-card" key={record.id}>
-            <button type="button" onClick={() => onInspect(record.id)}>
+            <pl-button type="button" onClick={() => onInspect(record.id)}>
               {record.title}
-            </button>
+            </pl-button>
             <small>
               {
                 projects.find((project) => project.id === record.projectId)
@@ -341,20 +340,18 @@ export function Insights({
           share it, and review its sources first.
         </p>
         <div className="action-row">
-          <label>
-            Document kind
-            <select
-              value={exportKind}
-              onChange={(event) => setExportKind(event.target.value)}
-            >
-              <option value="handoff">Project handoff</option>
-              <option value="architecture">Architecture summary</option>
-              <option value="decisions">Decision report</option>
-              <option value="client_history">Client-facing history</option>
-              <option value="adr">ADR export</option>
-            </select>
-          </label>
-          <button
+          <pl-select
+            value={exportKind}
+            onpl-change={(event) => setExportKind(event.detail.value)}
+          >
+            <span slot="label">Document kind</span>
+            <pl-option value="handoff">Project handoff</pl-option>
+            <pl-option value="architecture">Architecture summary</pl-option>
+            <pl-option value="decisions">Decision report</pl-option>
+            <pl-option value="client_history">Client-facing history</pl-option>
+            <pl-option value="adr">ADR export</pl-option>
+          </pl-select>
+          <pl-button
             type="button"
             disabled={busy || !aiEnabled || !projectId || !participating.length}
             onClick={() =>
@@ -371,7 +368,7 @@ export function Insights({
             }
           >
             Generate document
-          </button>
+          </pl-button>
         </div>
         {!projectId && <small>Select one project to prepare a document.</small>}
       </section>
@@ -393,22 +390,22 @@ export function Insights({
         {(suggestionCursor || nextSuggestionCursor) && (
           <nav className="action-row" aria-label="Suggestion pages">
             {suggestionCursor && (
-              <button
+              <pl-button
                 type="button"
                 disabled={busy || jobsLoading}
                 onClick={() => setSuggestionCursor("")}
               >
                 Latest suggestions
-              </button>
+              </pl-button>
             )}
             {nextSuggestionCursor && (
-              <button
+              <pl-button
                 type="button"
                 disabled={busy || jobsLoading}
                 onClick={() => setSuggestionCursor(nextSuggestionCursor)}
               >
                 Older suggestions
-              </button>
+              </pl-button>
             )}
           </nav>
         )}
@@ -420,7 +417,7 @@ export function Insights({
           .map((suggestion) => (
             <article className="insight-card" key={suggestion.id}>
               <div className="action-row">
-                <span className="record-type">{label(suggestion.kind)}</span>
+                <pl-badge>{label(suggestion.kind)}</pl-badge>
                 <span>{label(suggestion.status ?? "suggested")}</span>
               </div>
               <h3>
@@ -437,16 +434,20 @@ export function Insights({
               </small>
               <div className="source-links">
                 {suggestion.sourceRecordIds.map((id) => (
-                  <button type="button" key={id} onClick={() => onInspect(id)}>
+                  <pl-button
+                    type="button"
+                    key={id}
+                    onClick={() => onInspect(id)}
+                  >
                     Source {id.slice(-8)}
-                  </button>
+                  </pl-button>
                 ))}
               </div>
               <div className="action-row">
                 {(!suggestion.status ||
                   ["suggested", "pending"].includes(suggestion.status)) &&
                   ["accept", "reject"].map((action) => (
-                    <button
+                    <pl-button
                       key={action}
                       type="button"
                       disabled={busy}
@@ -468,12 +469,12 @@ export function Insights({
                       {action === "accept"
                         ? "Accept suggestion"
                         : "Reject suggestion"}
-                    </button>
+                    </pl-button>
                   ))}
                 {typeof suggestion.content.markdown === "string" && (
-                  <button type="button" onClick={() => download(suggestion)}>
+                  <pl-button type="button" onClick={() => download(suggestion)}>
                     Download Markdown
-                  </button>
+                  </pl-button>
                 )}
               </div>
             </article>
@@ -497,9 +498,9 @@ export function Insights({
           <p className="notice">
             Check the saved provider connection and project permissions before
             retrying.{" "}
-            <button type="button" onClick={onSettings}>
+            <pl-button type="button" onClick={onSettings}>
               Check AI settings
-            </button>
+            </pl-button>
           </p>
         )}
         {!jobs.length && (
@@ -508,22 +509,22 @@ export function Insights({
         {(jobCursor || nextJobCursor) && (
           <nav className="action-row" aria-label="Job pages">
             {jobCursor && (
-              <button
+              <pl-button
                 type="button"
                 disabled={busy || jobsLoading}
                 onClick={() => setJobCursor("")}
               >
                 Latest jobs
-              </button>
+              </pl-button>
             )}
             {nextJobCursor && (
-              <button
+              <pl-button
                 type="button"
                 disabled={busy || jobsLoading}
                 onClick={() => setJobCursor(nextJobCursor)}
               >
                 Older jobs
-              </button>
+              </pl-button>
             )}
           </nav>
         )}
@@ -544,7 +545,7 @@ export function Insights({
                 </p>
               ))}
               {job.status === "failed" && (
-                <button
+                <pl-button
                   type="button"
                   disabled={busy}
                   onClick={() =>
@@ -559,7 +560,7 @@ export function Insights({
                   }
                 >
                   Retry job
-                </button>
+                </pl-button>
               )}
               {job.status === "queued" && job.runAfter && (
                 <small>
@@ -570,9 +571,9 @@ export function Insights({
           ))}
         </ul>
         {jobs.length > 10 && (
-          <button type="button" onClick={() => setShowAllJobs(!showAllJobs)}>
+          <pl-button type="button" onClick={() => setShowAllJobs(!showAllJobs)}>
             {showAllJobs ? "Show recent jobs" : `Show all ${jobs.length} jobs`}
-          </button>
+          </pl-button>
         )}
       </section>
     </section>

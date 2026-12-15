@@ -133,9 +133,11 @@ export function Settings({
       {notice && <p role="status">{notice}</p>}
       <nav className="section-nav" aria-label="Settings sections">
         {sections.map(([key, name]) => (
-          <button
+          <pl-button
             type="button"
             key={key}
+            variant={selected === key ? "primary" : "ghost"}
+            size="sm"
             aria-current={selected === key ? "page" : undefined}
             onClick={() => {
               setError("");
@@ -144,7 +146,7 @@ export function Settings({
             }}
           >
             {name}
-          </button>
+          </pl-button>
         ))}
       </nav>
       <div hidden={selected !== "profile"}>
@@ -161,9 +163,9 @@ export function Settings({
         <section className="settings-section">
           <h2>Passkeys and identities</h2>
           <p>Revoking a credential ends its sessions immediately.</p>
-          <button type="button" onClick={() => void perform(enrollPasskey)}>
+          <pl-button type="button" onClick={() => void perform(enrollPasskey)}>
             Add passkey
-          </button>
+          </pl-button>
           <ul className="credential-list">
             {credentials.map((c) => (
               <li key={c.id}>
@@ -178,7 +180,8 @@ export function Settings({
                   </small>
                 </div>
                 {!c.revokedAt && c.source !== "github" && (
-                  <button
+                  <pl-button
+                    destructive
                     type="button"
                     onClick={() =>
                       void perform(async () => {
@@ -190,7 +193,7 @@ export function Settings({
                     }
                   >
                     Revoke
-                  </button>
+                  </pl-button>
                 )}
               </li>
             ))}
@@ -225,16 +228,15 @@ export function Settings({
               });
             }}
           >
-            <label>
+            <pl-textarea
+              value={publicKey}
+              onpl-input={(e) => setPublicKey(e.detail.value)}
+              placeholder="ssh-ed25519 …"
+              required
+            >
               Public key
-              <textarea
-                value={publicKey}
-                onChange={(e) => setPublicKey(e.target.value)}
-                placeholder="ssh-ed25519 …"
-                required
-              />
-            </label>
-            <button type="submit">Create enrollment challenge</button>
+            </pl-textarea>
+            <pl-button type="submit">Create enrollment challenge</pl-button>
           </form>
           {challenge && (
             <form
@@ -262,17 +264,16 @@ export function Settings({
                 <code>{challenge.namespace}</code>.
               </p>
               <pre>{challenge.message}</pre>
-              <label>
+              <pl-textarea
+                value={signature}
+                onpl-input={(e) => setSignature(e.detail.value)}
+                required
+              >
                 Armored SSH signature
-                <textarea
-                  value={signature}
-                  onChange={(e) => setSignature(e.target.value)}
-                  required
-                />
-              </label>
-              <button type="submit" className="primary">
+              </pl-textarea>
+              <pl-button type="submit" variant="primary">
                 Verify and enroll key
-              </button>
+              </pl-button>
             </form>
           )}
         </section>
@@ -282,67 +283,62 @@ export function Settings({
         <p>
           Export records and audit history. Credentials stay on this instance.
         </p>
-        <button type="button" onClick={() => void perform(exportData)}>
+        <pl-button type="button" onClick={() => void perform(exportData)}>
           Download export
-        </button>
-        <label className="import-label">
+        </pl-button>
+        <pl-file-input
+          className="import-label"
+          accept="application/json,.json"
+          onpl-change={(e) => {
+            const file = e.detail.files?.[0];
+            if (file)
+              void perform(async () => {
+                const data = await file.text();
+                await importData(data);
+              });
+          }}
+        >
           Import Scratchpad export
-          <input
-            type="file"
-            accept="application/json,.json"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file)
-                void perform(async () => {
-                  const data = await file.text();
-                  await importData(data);
-                });
-            }}
-          />
-        </label>
+        </pl-file-input>
         <h3>Import a decision log</h3>
         <p>
           Choose a project and a JSONL file. Original entries are preserved;
           missing historical authority remains unknown.
         </p>
-        <label>
-          Import into project
-          <select
-            aria-label="Import into project"
-            value={importProject}
-            onChange={(e) => setImportProject(e.target.value)}
-          >
-            <option value="">Choose a project</option>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Import JSONL decision log
-          <input
-            type="file"
-            accept=".jsonl,application/x-ndjson,text/plain"
-            disabled={!importProject}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file)
-                void perform(async () => {
-                  await importData({
-                    format: "jsonl",
-                    projectId: importProject,
-                    jsonl: await file.text(),
-                    source: { filename: file.name },
-                  });
+        <pl-select
+          placeholder="Choose a project"
+          value={importProject}
+          onpl-change={(e) => setImportProject(e.detail.value)}
+        >
+          <span slot="label">Import into project</span>
+
+          {projects.map((project) => (
+            <pl-option key={project.id} value={project.id}>
+              {project.name}
+            </pl-option>
+          ))}
+        </pl-select>
+        <pl-file-input
+          accept=".jsonl,application/x-ndjson,text/plain"
+          disabled={!importProject}
+          onpl-change={(e) => {
+            const file = e.detail.files?.[0];
+            if (file)
+              void perform(async () => {
+                await importData({
+                  format: "jsonl",
+                  projectId: importProject,
+                  jsonl: await file.text(),
+                  source: { filename: file.name },
                 });
-            }}
-          />
-        </label>
+              });
+          }}
+        >
+          Import JSONL decision log
+        </pl-file-input>
         {importWarnings.length > 0 && (
-          <details>
-            <summary>Import notes ({importWarnings.length})</summary>
+          <pl-collapsible>
+            <span slot="trigger">Import notes ({importWarnings.length})</span>
             <ul>
               {importWarnings.map((warning) => (
                 <li key={`${warning.record}-${warning.code}`}>
@@ -351,7 +347,7 @@ export function Settings({
                 </li>
               ))}
             </ul>
-          </details>
+          </pl-collapsible>
         )}
       </section>
       <section className="settings-section" hidden={selected !== "about"}>
