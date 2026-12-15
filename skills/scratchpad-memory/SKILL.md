@@ -21,6 +21,9 @@ in memory. Skip task creation for routine one-step edits.
   Confirm project scope, check truncated fields and reuse matching tasks.
   Check ownership before taking over another agent's work. Failure warnings
   are observations, not proof of a shared cause.
+- If native task hooks are installed, use the native list first and check
+  Work for the resulting tasks. Reuse those IDs for handoffs and verification.
+  Use the CLI for missing tasks. Never mirror the same list twice.
 - Read `scratchpad tools save-work`. Create one task per meaningful deliverable
   with `title`, `owner` and `status=todo`. Set `active` when starting.
   Include `agent` on each edit and `sessionId` and `branch` when known.

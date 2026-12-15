@@ -28,7 +28,20 @@ version conflict, read the current revision, reconcile the draft and submit a
 new request ID with the current expected version. The original conflict remains
 visible until expiry.
 
-Hooks share a two-second deadline for activation and delivery. A deliberate stop
+Add `--tasks` to `scratchpad hooks print --agent codex` or
+`scratchpad hooks print --agent claude-code` to include a separate
+`PostToolUse` handler for native task lists. Merge the generated groups
+once, preserving other tools. Review the Codex changes in `/hooks`.
+
+The task handler matches known Git sources with agent events enabled.
+It sends task titles, status and attribution to Work, independently of
+activity retention. It keeps per-session links under the user configuration
+directory in `Scratchpad/task-links`. Unknown repositories and disabled
+projects are skipped. Project lookup needs connectivity. If a revision is
+unconfirmed, inspect Work and the outbox before reconciling. Omitted
+steps and deleted native tasks do not imply completion.
+
+Activity hooks share a two-second deadline for activation and delivery. A deliberate stop
 requires an explicit restart. If intake is unconfirmed, the command exits with
 status 1. Check activity before replaying an event with an uncertain receipt.
 

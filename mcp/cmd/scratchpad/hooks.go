@@ -28,7 +28,8 @@ type hookHandler struct {
 }
 
 type hookGroup struct {
-	Hooks []hookHandler `json:"hooks"`
+	Matcher string        `json:"matcher,omitempty"`
+	Hooks   []hookHandler `json:"hooks"`
 }
 
 // hookConfiguration builds the hook block for one agent. Every handler is the
@@ -66,7 +67,7 @@ func shellQuote(value string) string {
 }
 
 const hooksUsage = `Usage:
-  scratchpad hooks print --agent claude-code|codex
+  scratchpad hooks print --agent claude-code|codex [--tasks]
 
 Prints the hook configuration that makes the agent report mistake signals to
 Scratchpad. It changes no file.
@@ -78,6 +79,10 @@ func runHooks(args []string, stdout, stderr io.Writer, executable func() (string
 	if len(args) == 0 || args[0] != "print" {
 		fmt.Fprint(stderr, hooksUsage)
 		return 2
+	}
+	tasks := args[len(args)-1] == "--tasks"
+	if tasks {
+		args = args[:len(args)-1]
 	}
 	agent, ok := hookAgent(args[1:])
 	if !ok {
@@ -92,7 +97,18 @@ func runHooks(args []string, stdout, stderr io.Writer, executable func() (string
 	encoder := json.NewEncoder(stdout)
 	encoder.SetIndent("", "  ")
 	encoder.SetEscapeHTML(false)
-	if err = encoder.Encode(hookConfiguration(agent, path)); err != nil {
+	config := hookConfiguration(agent, path)
+	if tasks {
+		groups := config["hooks"].(map[string][]hookGroup)
+		handler := hookHandler{Type: "command", Command: path, Args: []string{"task-hook", "--agent", string(agent)}, Timeout: 20}
+		if agent == agentevents.Codex {
+			handler.Command = shellQuote(path) + " task-hook --agent codex"
+			handler.Args = nil
+		}
+		groups["PostToolUse"] = append(groups["PostToolUse"], hookGroup{Matcher: "^(TaskCreate|TaskUpdate|TodoWrite|update_plan|wrap_up|mcp__.*__(update_plan|wrap_up))$", Hooks: []hookHandler{handler}})
+		fmt.Fprintln(stderr, "Task hooks save titles and status to Work for known projects with agent events enabled.")
+	}
+	if err = encoder.Encode(config); err != nil {
 		fmt.Fprintf(stderr, "scratchpad: %v\n", err)
 		return 1
 	}

@@ -41,7 +41,8 @@ const usage = `Usage:
                                   Connect the capture service to a server
   scratchpad hook --agent <name>  Record one agent hook event from stdin
                                   (claude-code or codex; for hook configuration)
-  scratchpad hooks print --agent <name>
+  scratchpad task-hook --agent <name>  Sync a native task update from stdin
+  scratchpad hooks print --agent <name> [--tasks]
                                   Print the hook configuration for an agent
   scratchpad --version
 
@@ -126,6 +127,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return printStatus(ctx, localcapture.NewClient(os.Getenv("SCRATCHPAD_SERVICE_SOCKET")), stdout, stderr)
 	case "connect":
 		return runConnect(ctx, args[1:], stdout, stderr)
+	case "task-hook":
+		return runTaskHook(ctx, args[1:], stdin, stderr)
 	case "hook":
 		return runHook(ctx, args[1:], stdin, stderr, defaultHookDeps())
 	case "hooks":
