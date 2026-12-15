@@ -22,15 +22,6 @@ private struct SilentNotificationCenter: NotificationCenterClient {
     func add(_ notification: MenubarNotification, playSound: Bool) async throws {}
 }
 
-private let fixtureCaptures: [(type: String, title: String, state: String, minutesAgo: Double)] = [
-    ("decision", "Use SQLite for the local queue", "delivered", 4),
-    ("finding", "Login item resets on upgrade", "delivered", 26),
-    ("constraint", "No tokens in captures", "delivered", 95),
-    ("failure", "Retry storm when the server restarts mid-sync", "delivered", 180),
-    ("question", "Should project matching prefer the git remote?", "delivered", 320),
-    ("project_state", "Agents now save through the scratchpad CLI", "delivered", 1440),
-]
-
 private let fixtureVersion = "2026.11.07.1"
 
 /// A bundle whose Info.plist carries only the fixture release version.
@@ -57,22 +48,8 @@ private func fixtureModel() throws -> AppModel {
         connection: ConnectionObservation(state: "connected", checkedAt: iso.string(from: now.addingTimeInterval(-3))),
         queueSchemaVersion: 1, serviceVersion: fixtureVersion, serviceBuild: nil, serverVersion: fixtureVersion,
         serverCommit: nil)
-    let receipts: [[String: Any]] = fixtureCaptures.enumerated().map { index, capture in
-        let when = iso.string(from: now.addingTimeInterval(-capture.minutesAgo * 60))
-        return [
-            "receiptId": "fixture-\(index)", "state": capture.state, "acceptedAt": when,
-            "content": [
-                "requestId": "fixture-request-\(index)", "clientSavedAt": when, "scope": [:] as [String: Any],
-                "record": [
-                    "type": capture.type, "title": capture.title, "authority": "explicit", "confidence": "high",
-                    "payload": [:] as [String: Any],
-                ] as [String: Any],
-            ] as [String: Any],
-        ]
-    }
-    let data = try JSONSerialization.data(withJSONObject: receipts)
     return AppModel(
-        fixtureStatus: status, receipts: try JSONDecoder().decode([Receipt].self, from: data),
+        fixtureStatus: status,
         configuration: ServiceConfiguration(
             serverURL: "https://scratchpad.example.ts.net", credentialFingerprint: "SHA256:synthetic"),
         notificationCenter: SilentNotificationCenter())
@@ -117,11 +94,5 @@ func documentationScreenshots() throws {
                 chrome: .window(title: "General"), appearance: appearance),
             "settings-\(suffix)", to: directory)
 
-        model.workspacePage = .overview
-        try write(
-            PanelSnapshot.png(
-                of: OverviewPage().environmentObject(model).frame(height: 600), width: 720,
-                chrome: .window(title: "Overview"), appearance: appearance),
-            "workspace-overview-\(suffix)", to: directory)
     }
 }

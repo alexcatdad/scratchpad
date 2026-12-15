@@ -30,7 +30,7 @@ public struct StatusPresentation: Equatable, Sendable {
         case .resumeSyncing: "Resume Syncing"
         case .checkAgain: "Try Again Now"
         case .reconnect: "Reconnect…"
-        case .reviewCaptures: "Review Captures"
+        case .reviewCaptures: "Show Diagnostics"
         case nil: nil
         }
     }
@@ -143,7 +143,7 @@ public struct StatusPresentation: Equatable, Sendable {
                     self.init(
                         tone: .warning, word: "Needs you",
                         headline: "\(Self.captures(attention)) need\(attention == 1 ? "s" : "") you",
-                        detail: "Choose a project or review why the server refused them.",
+                        detail: "Run scratchpad queue to review local captures.",
                         action: .reviewCaptures, rows: rows)
                 } else if rejectedWork > 0 || heldWork > 0 {
                     self.init(

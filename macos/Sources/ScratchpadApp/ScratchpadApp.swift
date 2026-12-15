@@ -41,25 +41,12 @@ struct ScratchpadApp: App {
         resourcesDirectory: Bundle.main.resourceURL, baseName: "ScratchpadTrayIcon")
 
     var body: some Scene {
-        Window(AppIdentity.displayName, id: "workspace") {
+        Window("Scratchpad Settings", id: "workspace") {
             WorkspaceView()
                 .environmentObject(model)
-                .frame(minWidth: 820, minHeight: 540)
-                .onAppear {
-                    DispatchQueue.main.async {
-                        WorkspaceWindowPresentation.present()
-                        logWorkspaceState("workspace appeared")
-                    }
-                }
-                .onDisappear { logWorkspaceState("workspace disappeared") }
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-                    logWorkspaceState("app resigned active")
-                }
-                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-                    logWorkspaceState("app became active")
-                }
+                .frame(minWidth: 480, minHeight: 450)
         }
-        .defaultSize(width: 980, height: 660)
+        .defaultSize(width: 560, height: 540)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("Settings…") { showWorkspace(.general, model: model, openWindow: openWindow) }
@@ -71,7 +58,8 @@ struct ScratchpadApp: App {
             MenuContent()
                 .environmentObject(model)
                 .onAppear {
-                    model.refresh(); model.loadReceipts()
+                    model.refresh()
+                    if model.status != nil { model.loadConfiguration() }
                 }
         } label: {
             TrayLabel(
@@ -81,7 +69,7 @@ struct ScratchpadApp: App {
                 appName: "Scratchpad",
                 isDevelopment: AppIdentity.isDevelopment
             )
-            .onAppear { windowLog.info("Tray label appeared") }
+            .onAppear { model.refresh() }
             .onDisappear { windowLog.info("Tray label disappeared") }
         }
         .menuBarExtraStyle(.window)
@@ -116,7 +104,7 @@ func runStatusAction(_ action: StatusPresentation.Action, model: AppModel, openW
     case .resumeSyncing: model.setLifecycle("resume_delivery")
     case .checkAgain: model.verifyConnection()
     case .reconnect: showWorkspace(.connection, model: model, openWindow: openWindow)
-    case .reviewCaptures: showWorkspace(.captures, model: model, openWindow: openWindow)
+    case .reviewCaptures: showWorkspace(.general, model: model, openWindow: openWindow)
     }
 }
 
@@ -132,35 +120,14 @@ struct MenuContent: View {
             StatusHeader(p.status, detailOverride: model.activity)
             StatusRowsTile(p.rows)
 
-            if !model.receipts.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    TileHeader("Recent captures", linkTitle: "Show All") {
-                        showWorkspace(.captures, model: model, openWindow: openWindow)
-                    }
-                    ForEach(model.receipts.prefix(3)) { receipt in
-                        HStack(spacing: 8) {
-                            Text(ReceiptLabels.type(receipt))
-                                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                                .frame(width: 64, alignment: .leading)
-                            Text(ReceiptLabels.title(receipt)).lineLimit(1).truncationMode(.tail)
-                            Spacer(minLength: 4)
-                            Text(
-                                receipt.state == "delivered"
-                                    ? ReceiptLabels.when(receipt.acceptedAt) : ReceiptLabels.state(receipt.state)
-                            )
-                            .font(.caption).foregroundStyle(.secondary)
-                        }
-                        .font(.callout)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 24)
-                        .accessibilityElement(children: .combine)
-                    }
-                }
-                .groupedTile()
+            if let dashboard = model.dashboardURL {
+                PrimaryActionButton("Open Dashboard") { NSWorkspace.shared.open(dashboard) }
+            } else if p.action != .reconnect && model.status != nil {
+                Button("Set Up Connection…") { showWorkspace(.connection, model: model, openWindow: openWindow) }
             }
 
             if let action = p.action, let title = p.actionTitle {
-                PrimaryActionButton(title) { runStatusAction(action, model: model, openWindow: openWindow) }
+                Button(title) { runStatusAction(action, model: model, openWindow: openWindow) }
                     .disabled(model.activity != nil)
             }
             if let message = model.errorMessage {
@@ -171,11 +138,15 @@ struct MenuContent: View {
                 quitTitle: "Quit Scratchpad",
                 quitHelp: "Closes the menu bar app. The capture service keeps saving captures."
             ) {
-                Button("Open Scratchpad") { showWorkspace(.overview, model: model, openWindow: openWindow) }
                 if model.status?.lifecycle == "running" {
                     Button("Pause Syncing") { model.setLifecycle("pause_delivery") }
                 } else if model.status?.lifecycle == "paused", p.action != .resumeSyncing {
                     Button("Resume Syncing") { model.setLifecycle("resume_delivery") }
+                }
+                if let state = model.status?.lifecycle, ["running", "paused"].contains(state),
+                    p.action != .restartService
+                {
+                    Button("Restart Service") { model.restartService() }.disabled(model.activity != nil)
                 }
                 Button("Settings…") { showWorkspace(.general, model: model, openWindow: openWindow) }
             }

@@ -5,15 +5,9 @@ import ScratchpadNative
 
 @MainActor
 final class AppModel: ObservableObject {
-    @Published var workspacePage: WorkspacePage? = .overview
+    @Published var workspacePage: WorkspacePage = .general
     @Published private(set) var status: ServiceStatus?
     @Published private(set) var statusObservedAt: Date?
-    @Published private(set) var receipts: [Receipt] = []
-    @Published private(set) var selectedReceipt: Receipt?
-    @Published private(set) var selectedReceiptID: String?
-    @Published private(set) var hasMoreReceipts = false
-    @Published private(set) var loadingMoreReceipts = false
-    @Published private(set) var projects: [Project] = []
     // Text fields re-commit unchanged values when the form is disabled; only real changes invalidate work.
     @Published var configuration = ServiceConfiguration() {
         didSet {
@@ -63,17 +57,7 @@ final class AppModel: ObservableObject {
     private var startupProcess: Process?
     private var upgradeRecoveryProcess: Process?
     private var configurationRevision = 0
-    private var queueVisible = false
-    private var lastQueueRefresh = Date.distantPast
     private var queuedOperations: [QueuedOperation] = []
-    private var receiptPageCursors: [String?] = [nil]
-    private var nextReceiptCursor: String?
-
-    private struct ReceiptPages: Decodable, Sendable {
-        let pages: [[Receipt]]
-        let cursors: [String?]
-        let nextCursor: String?
-    }
 
     private struct QueuedOperation {
         let key: String?
@@ -98,9 +82,6 @@ final class AppModel: ObservableObject {
             Task { @MainActor in
                 guard let self else { return }
                 self.refresh()
-                guard self.queueVisible, Date().timeIntervalSince(self.lastQueueRefresh) >= 30 else { return }
-                self.lastQueueRefresh = Date()
-                self.loadReceipts()
             }
         }
         recoverUpgradeIfNeeded()
@@ -109,14 +90,13 @@ final class AppModel: ObservableObject {
     /// Fixed state for documentation screenshots: no timers, no service calls,
     /// and a notifier that never touches the system notification center.
     init(
-        fixtureStatus: ServiceStatus, receipts: [Receipt], configuration: ServiceConfiguration,
+        fixtureStatus: ServiceStatus, configuration: ServiceConfiguration,
         notificationCenter: any NotificationCenterClient
     ) {
         notifier = MenubarNotifier(
             center: notificationCenter, preferences: { IncidentNotificationSettings.preferences() })
         status = fixtureStatus
         statusObservedAt = .now
-        self.receipts = receipts
         self.configuration = configuration
         self.savedConfiguration = configuration
     }
@@ -135,7 +115,9 @@ final class AppModel: ObservableObject {
             guard let self, self.isCurrentObservation(revision) else { return }
             switch outcome {
             case .success(let value):
+                let firstStatus = self.status == nil
                 self.acceptServiceStatus(value)
+                if firstStatus { self.loadConfiguration() }
             case .failure:
                 self.status = nil
                 self.statusObservedAt = nil
@@ -169,89 +151,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func loadReceipts() {
-        let client = self.client
-        let pageCount = receiptPageCursors.count
-        perform(
-            {
-                var pages: [[Receipt]] = []
-                var cursors: [String?] = []
-                var cursor: String?
-                for _ in 0..<pageCount {
-                    cursors.append(cursor)
-                    let page = try client.call(
-                        "list_receipts", body: ListReceiptsBody(limit: 100, cursor: cursor, state: nil),
-                        as: ReceiptList.self)
-                    pages.append(page.receipts)
-                    cursor = page.nextCursor
-                    if cursor == nil { break }
-                }
-                return ReceiptPages(pages: pages, cursors: cursors, nextCursor: cursor)
-            }, queueKey: "receipt-pages"
-        ) { (result: ReceiptPages) in
-            self.receiptPageCursors = result.cursors
-            self.nextReceiptCursor = result.nextCursor
-            self.hasMoreReceipts = result.nextCursor != nil
-            self.receipts = result.pages.flatMap { $0 }
-            guard let selected = self.selectedReceiptID,
-                self.receipts.contains(where: { $0.receiptId == selected })
-            else {
-                self.selectedReceiptID = nil
-                self.selectedReceipt = nil
-                return
-            }
-            self.loadReceiptDetail(selected)
-        }
+    var dashboardURL: URL? {
+        try? SSHKeyDiscovery.serverOrigin(savedConfiguration.serverURL)
     }
-    func loadMoreReceipts() {
-        guard !loadingMoreReceipts, let cursor = nextReceiptCursor else { return }
-        loadingMoreReceipts = true
-        let client = self.client
-        perform(
-            {
-                try client.call(
-                    "list_receipts", body: ListReceiptsBody(limit: 100, cursor: cursor, state: nil),
-                    as: ReceiptList.self)
-            }, queueKey: "receipt-page-\(cursor)"
-        ) { (result: ReceiptList) in
-            self.loadingMoreReceipts = false
-            self.receiptPageCursors.append(cursor)
-            let knownIDs = Set(self.receipts.map(\.receiptId))
-            self.receipts.append(contentsOf: result.receipts.filter { !knownIDs.contains($0.receiptId) })
-            self.nextReceiptCursor = result.nextCursor
-            self.hasMoreReceipts = result.nextCursor != nil
-        } onFailure: { _ in
-            self.loadingMoreReceipts = false
-        }
-    }
-    func loadReceiptDetail(_ receiptID: String) {
-        let client = self.client
-        perform(
-            { try client.call("lookup_receipt", body: ReceiptBody(receiptId: receiptID), as: Receipt.self) },
-            queueKey: "receipt-detail"
-        ) { value in
-            guard self.selectedReceiptID == receiptID else { return }
-            self.selectedReceipt = value
-        }
-    }
-    func selectReceipt(_ receiptID: String?) {
-        selectedReceiptID = receiptID
-        selectedReceipt = nil
-        if let receiptID { loadReceiptDetail(receiptID) }
-    }
-    func setQueueVisible(_ visible: Bool) {
-        queueVisible = visible
-        if visible {
-            lastQueueRefresh = Date()
-            loadReceipts()
-        }
-    }
-    func loadProjects() {
-        let client = self.client
-        perform({ try client.call("list_projects", body: EmptyBody(), as: ProjectList.self) }) {
-            self.projects = $0.projects
-        }
-    }
+
     func loadConfiguration() {
         let client = self.client
         let revision = configurationRevision
@@ -259,8 +162,9 @@ final class AppModel: ObservableObject {
             { try client.call("get_configuration", body: EmptyBody(), as: ConfigurationResult.self) },
             queueKey: "configuration-read"
         ) { result in
+            let editing = self.hasConnectionDraft
             self.savedConfiguration = result.configuration
-            guard self.configurationRevision == revision else { return }
+            guard self.configurationRevision == revision, !editing else { return }
             if self.configuration != result.configuration { self.configuration = result.configuration }
         }
     }
@@ -544,23 +448,6 @@ final class AppModel: ObservableObject {
         defaults.set(observationRevision.absenceSuppressed, forKey: "serviceAbsenceSuppressed")
     }
 
-    func discard(_ receipt: Receipt) {
-        let client = self.client
-        perform({
-            try client.call("discard_receipt", body: ReceiptBody(receiptId: receipt.receiptId), as: Receipt.self)
-        }) { _ in
-            self.selectedReceipt = nil
-            self.selectedReceiptID = nil
-            self.loadReceipts()
-        }
-    }
-    func selectProject(receiptID: String, projectID: String) {
-        let client = self.client
-        let body = ProjectSelectionBody(receiptId: receiptID, projectId: projectID)
-        perform({ try client.call("select_project", body: body, as: Receipt.self) }) { _ in
-            self.loadReceipts()
-        }
-    }
     func setStartAtLogin(_ value: Bool) {
         do { try supervisor.setStartAtLogin(value) } catch { errorMessage = error.localizedDescription }
     }

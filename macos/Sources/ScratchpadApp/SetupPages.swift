@@ -173,11 +173,12 @@ struct GeneralPage: View {
                     }
                 }
                 LabeledContent("Server", value: serverVersionLabel)
-                LabeledContent("Updates") {
-                    Text("brew upgrade --cask scratchpad").font(.callout.monospaced()).textSelection(.enabled)
+                if let status = model.status, status.blocked + status.rejected + status.needsSelection > 0 {
+                    LabeledContent("Review local captures") {
+                        Text("scratchpad queue").font(.callout.monospaced()).textSelection(.enabled)
+                    }
                 }
                 HStack {
-                    Link("Documentation", destination: URL(string: "https://alexcatdad.github.io/scratchpad/")!)
                     Spacer()
                     if case .restartNeeded = model.serviceUpdate {
                         Button("Restart Capture Service") { model.restartService() }
@@ -212,10 +213,9 @@ struct GeneralPage: View {
                 }
             }
 
-            SettingsAboutSection(bundle: bundle, repository: URL(string: "https://github.com/alexcatdad/scratchpad"))
         }
         .formStyle(.grouped)
-        .navigationTitle("General")
+        .navigationTitle("Service")
         .onAppear { loginEnabled = model.supervisor.loginItemStatus == .enabled }
         .confirmationDialog("Stop the capture service?", isPresented: $confirmStop) {
             Button("Stop Capture Service", role: .destructive) { model.setLifecycle("stop") }
