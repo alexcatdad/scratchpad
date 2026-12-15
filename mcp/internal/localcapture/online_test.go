@@ -1,6 +1,31 @@
 package localcapture
 
-import "testing"
+import (
+	"context"
+	"path/filepath"
+	"testing"
+)
+
+type rejectedOnlineAdapter struct{ *testAdapter }
+
+func (a *rejectedOnlineAdapter) OnlineRequest(context.Context, Binding, OnlineRequest) (OnlineResponse, error) {
+	return OnlineResponse{ErrorCode: "AUTH_INVALID"}, nil
+}
+
+func TestOnlineRevocationUpdatesStatus(t *testing.T) {
+	adapter := &testAdapter{identity: testIdentity()}
+	r, _ := testDeferredRuntime(t, filepath.Join(t.TempDir(), "queue.sqlite"), &testKeys{}, adapter)
+	r.adapter = &rejectedOnlineAdapter{adapter}
+	ctx := context.Background()
+	out, err := r.OnlineRequest(ctx, OnlineRequest{Method: "GET", Path: "/projects"})
+	if err != nil || out.ErrorCode != "AUTH_INVALID" {
+		t.Fatalf("online=%#v err=%v", out, err)
+	}
+	status, err := r.Status(ctx)
+	if err != nil || status.Connection.State != ConnectionAuthentication {
+		t.Fatalf("connection=%#v err=%v", status.Connection, err)
+	}
+}
 
 func TestOnlineRequestAllowlist(t *testing.T) {
 	for _, path := range []string{"/records?projectId=p", "/records/r", "/projects/p/context?version=2", "/ai/jobs", "/suggestions"} {

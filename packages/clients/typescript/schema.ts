@@ -989,6 +989,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List current work or revision history
+         * @description Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+         */
+        get: operations["get_work"];
+        put?: never;
+        /** Create or update a task with durable replay and optimistic concurrency */
+        post: operations["post_work"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read recent agent activity and evidence for recurring tool failures
+         * @description Returns the latest 50 stored events for one opted-in project, newest first. Summaries exclude event bodies, tool input and errors. An opted-out project returns enabled false and empty lists.
+         */
+        get: operations["get_activity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agent-events": {
         parameters: {
             query?: never;
@@ -1271,6 +1312,100 @@ export interface components {
             recordIds: string[];
             projectIds: string[];
             crossProject: boolean;
+        };
+        /** @enum {string} */
+        WorkStatus: "todo" | "active" | "blocked" | "done";
+        /** @description Supply title and omit id for creation. For edits include id and expectedVersion, or use If-Match instead of expectedVersion. Omitted task fields persist. Empty optional strings clear values. Agent and sessionId describe this revision only. Reuse the requestId and identical input for retries. */
+        WorkEdit: {
+            /** @description Opaque identifier using the portable ID alphabet, excluding . and .. */
+            projectId: string;
+            /** @description Opaque identifier using the portable ID alphabet, excluding . and .. */
+            requestId: string;
+            /** @description Opaque identifier using the portable ID alphabet, excluding . and .. */
+            id?: string;
+            expectedVersion?: number;
+            /** @description Up to 512 UTF-8 bytes */
+            title?: string;
+            status?: components["schemas"]["WorkStatus"];
+            /** @description Up to 256 UTF-8 bytes */
+            owner?: string;
+            /** @description Up to 512 UTF-8 bytes */
+            branch?: string;
+            /** @description Up to 8192 UTF-8 bytes */
+            progress?: string;
+            /** @description Up to 8192 UTF-8 bytes */
+            blocker?: string;
+            /** @description Up to 8192 UTF-8 bytes */
+            nextAction?: string;
+            /** @description Up to 8192 UTF-8 bytes */
+            verification?: string;
+            /** @description Up to 128 UTF-8 bytes */
+            agent?: string;
+            /** @description Up to 512 UTF-8 bytes */
+            sessionId?: string;
+        };
+        WorkRevision: {
+            /** @description Opaque identifier using the portable ID alphabet, excluding . and .. */
+            id: string;
+            /** @description Opaque identifier using the portable ID alphabet, excluding . and .. */
+            projectId: string;
+            version: number;
+            /** @description Up to 512 UTF-8 bytes */
+            title: string;
+            status: components["schemas"]["WorkStatus"];
+            /** @description Up to 256 UTF-8 bytes */
+            owner: string;
+            /** @description Up to 512 UTF-8 bytes */
+            branch: string;
+            /** @description Up to 8192 UTF-8 bytes */
+            progress: string;
+            /** @description Up to 8192 UTF-8 bytes */
+            blocker: string;
+            /** @description Up to 8192 UTF-8 bytes */
+            nextAction: string;
+            /** @description Up to 8192 UTF-8 bytes */
+            verification: string;
+            /** @description Up to 128 UTF-8 bytes */
+            agent: string;
+            /** @description Up to 512 UTF-8 bytes */
+            sessionId: string;
+            actor: {
+                /** @enum {string} */
+                kind: "user" | "agent";
+                credentialFingerprint: string;
+            };
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            truncatedFields?: string[];
+        };
+        WorkPage: {
+            items: components["schemas"]["WorkRevision"][];
+            nextCursor?: string;
+        };
+        ActivityEvent: {
+            /** @description Opaque identifier using the portable ID alphabet, excluding . and .. */
+            id: string;
+            agent: string;
+            sessionId: string;
+            kind: string;
+            /** Format: date-time */
+            occurredAt: string;
+            tool?: string;
+        };
+        ActivityWarning: {
+            tool: string;
+            count: number;
+            message: string;
+            eventIds: string[];
+        };
+        ActivitySummary: {
+            /** @description Opaque identifier using the portable ID alphabet, excluding . and .. */
+            projectId: string;
+            enabled: boolean;
+            events: components["schemas"]["ActivityEvent"][];
+            warnings: components["schemas"]["ActivityWarning"][];
         };
         /** @description One coding-agent hook event in the neutral shape produced by the local capture service. Fields other than those listed are stored and returned as received. */
         AgentEvent: {
@@ -2911,6 +3046,11 @@ export interface operations {
                         }[];
                         model?: string;
                         indexRequired?: boolean;
+                        /**
+                         * @description Coverage of eligible sources when an index is available. An incomplete index can omit matches.
+                         * @enum {string}
+                         */
+                        indexCoverage?: "complete" | "incomplete";
                     };
                 };
             };
@@ -3467,6 +3607,85 @@ export interface operations {
                         incompatibleSources: number;
                         passageCount: number;
                     };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    get_work: {
+        parameters: {
+            query?: {
+                projectId?: string;
+                id?: string;
+                status?: "todo" | "active" | "blocked" | "done" | "open";
+                history?: boolean;
+                compact?: boolean;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    post_work: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkRevision"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    get_activity: {
+        parameters: {
+            query: {
+                projectId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivitySummary"];
                 };
             };
             default: components["responses"]["Error"];

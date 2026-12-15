@@ -46,7 +46,13 @@ public struct StatusPresentation: Equatable, Sendable {
                 ])
             return
         }
-        let waiting = status.pending + status.blocked + status.rejected + status.needsSelection
+        let waiting = status.pending
+        let attention = status.blocked + status.rejected + status.needsSelection
+        let pendingEvents = status.pendingAgentEvents ?? 0
+        let heldEvents = status.heldAgentEvents ?? 0
+        let pendingWork = status.pendingWork ?? 0
+        let heldWork = status.heldWork ?? 0
+        let rejectedWork = status.rejectedWork ?? 0
         let waitingRow = Row(
             title: "Waiting to sync",
             value: waiting == 0 ? "None" : Self.captures(waiting),
@@ -58,9 +64,11 @@ public struct StatusPresentation: Equatable, Sendable {
         case "quiescing": serviceRow = Row(title: "Capture service", value: "Restarting", tone: .off)
         default: serviceRow = Row(title: "Capture service", value: "Stopped", tone: .off)
         }
-        let connection = status.connection?.effectiveState(at: now) ?? "unknown"
+        let connection =
+            status.configured == false ? "unconfigured" : status.connection?.effectiveState(at: now) ?? "unknown"
         let serverRow: Row
         switch connection {
+        case "unconfigured": serverRow = Row(title: "Server", value: "Not configured", tone: .off)
         case "connected": serverRow = Row(title: "Server", value: "Connected", tone: .ok)
         case "connectivity": serverRow = Row(title: "Server", value: "Unreachable", tone: .warning)
         case "authentication", "credential_changed":
@@ -68,7 +76,20 @@ public struct StatusPresentation: Equatable, Sendable {
         case "server_incompatible": serverRow = Row(title: "Server", value: "Needs an update", tone: .error)
         default: serverRow = Row(title: "Server", value: "Checking", tone: .off)
         }
-        let rows = [serviceRow, serverRow, waitingRow]
+        var rows = [serviceRow, serverRow, waitingRow]
+        if attention > 0 {
+            rows.append(Row(title: "Needs review", value: Self.captures(attention), tone: .warning))
+        }
+        if pendingEvents > 0 || heldEvents > 0 {
+            rows.append(
+                Row(title: "Agent events", value: "\(pendingEvents) pending · \(heldEvents) held", tone: .warning))
+        }
+        if pendingWork > 0 || heldWork > 0 {
+            rows.append(Row(title: "Work updates", value: "\(pendingWork) pending · \(heldWork) held", tone: .warning))
+        }
+        if rejectedWork > 0 {
+            rows.append(Row(title: "Rejected updates", value: "\(rejectedWork)", tone: .error))
+        }
 
         if status.lifecycle == "stopped" {
             self.init(
@@ -90,6 +111,11 @@ public struct StatusPresentation: Equatable, Sendable {
                 tone: .update, word: "Finish update", headline: "Update installed",
                 detail: "The capture service is still running \(running). Restarting keeps every queued capture.",
                 action: .restartService, rows: rows)
+        } else if status.configured == false {
+            self.init(
+                tone: .warning, word: "Set up", headline: "Connect Scratchpad",
+                detail: "Choose a server and SSH key before saving captures or agent events.",
+                action: .reconnect, rows: rows)
         } else if status.lifecycle == "paused" {
             self.init(
                 tone: .warning, word: "Paused", headline: "Syncing paused",
@@ -101,25 +127,39 @@ public struct StatusPresentation: Equatable, Sendable {
                     tone: .warning, word: "Unreachable", headline: "Saving on this Mac",
                     detail: waiting == 0
                         ? "The server is unreachable. New captures sync when it is back."
-                        : "The server is unreachable. \(Self.captures(waiting)) will sync when it is back.",
+                        : "The server is unreachable. \(Self.captures(waiting)) waiting to retry.",
                     action: .checkAgain, rows: rows)
             case "authentication", "credential_changed":
                 self.init(
                     tone: .error, word: "Sign-in needed", headline: "Reconnect to keep syncing",
-                    detail: "The server no longer accepts this Mac’s key. Captures are still saved here.",
+                    detail: "Check the SSH agent, loaded key and server enrollment. Captures are still saved here.",
                     action: .reconnect, rows: rows)
             case "server_incompatible":
                 self.init(
                     tone: .error, word: "Server outdated", headline: "Server needs an update",
                     detail: "Captures are saved on this Mac until the server is updated.", action: nil, rows: rows)
             case "connected":
-                if status.needsSelection > 0 || status.blocked > 0 || status.rejected > 0 {
-                    let count = status.needsSelection + status.blocked + status.rejected
+                if attention > 0 {
                     self.init(
                         tone: .warning, word: "Needs you",
-                        headline: "\(Self.captures(count)) need\(count == 1 ? "s" : "") you",
+                        headline: "\(Self.captures(attention)) need\(attention == 1 ? "s" : "") you",
                         detail: "Choose a project or review why the server refused them.",
                         action: .reviewCaptures, rows: rows)
+                } else if rejectedWork > 0 || heldWork > 0 {
+                    self.init(
+                        tone: .warning, word: "Review work", headline: "Work updates need review",
+                        detail: "Check the saved connection and current task version before resubmitting changes.",
+                        action: nil, rows: rows)
+                } else if heldEvents > 0 {
+                    self.init(
+                        tone: .warning, word: "Events held", headline: "Agent events held locally",
+                        detail: "These events belong to another connection or have no recorded destination.",
+                        action: nil, rows: rows)
+                } else if pendingEvents > 0 || pendingWork > 0 {
+                    self.init(
+                        tone: .warning, word: "Sync pending", headline: "Local updates waiting",
+                        detail: "The server is connected. Delivery is pending.",
+                        action: nil, rows: rows)
                 } else {
                     self.init(
                         tone: .ok, word: "Connected", headline: "Saving and syncing",
@@ -131,7 +171,7 @@ public struct StatusPresentation: Equatable, Sendable {
             default:
                 self.init(
                     tone: .off, word: "Checking", headline: "Checking the server",
-                    detail: "Captures are saved on this Mac while the connection is checked.", action: nil, rows: rows)
+                    detail: "Waiting for a recent connection check.", action: nil, rows: rows)
             }
         }
     }

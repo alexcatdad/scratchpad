@@ -147,6 +147,9 @@ func enqueueAIJob(ctx context.Context, conn *sql.Conn, typ string, scope jobScop
 		return nil, err
 	}
 	job := map[string]any{"type": typ, "scope": map[string]any{"projectIds": ids, "crossProject": scope.CrossProject}, "format": format, "status": "queued", "attempts": 0, "runAfter": timestamp(time.Now())}
+	if typ == "analyze" && actor["kind"] == "system" {
+		job["scheduled"] = true
+	}
 	if err = insert(ctx, conn, "ai_job", id, job); err != nil {
 		return nil, err
 	}

@@ -37,7 +37,7 @@ func TestClassifyNamesConcreteCauseWithoutUpstreamText(t *testing.T) {
 		{"conflict", &scratchpad.APIError{Code: "CONFLICT", Message: "SECRET-TEXT", Status: 409}, localcapture.DeliveryConflict, localcapture.FailureConflict, "server reported a conflict (CONFLICT)"},
 		{"incompatible", &scratchpad.APIError{Code: "SERVER_INCOMPATIBLE"}, localcapture.DeliveryServerIncompatible, localcapture.FailureIncompatible, "server is incompatible"},
 		{"unknown code", &scratchpad.APIError{Code: "weird code", Message: "SECRET-TEXT", Status: 503}, localcapture.DeliveryConnectivity, localcapture.FailureHTTP, "server returned HTTP 503"},
-		{"signing", &scratchpad.LocalSigningError{Err: errors.New("sign challenge: SECRET-TEXT")}, localcapture.DeliveryConnectivity, localcapture.FailureSigning, "local SSH key or agent could not sign; unlock the agent or key"},
+		{"signing", &scratchpad.LocalSigningError{Err: errors.New("sign challenge: SECRET-TEXT")}, localcapture.DeliveryAuthentication, localcapture.FailureSigning, "local SSH key or agent could not sign; check the selected key and agent socket"},
 		{"other", errors.New("SECRET-TEXT"), localcapture.DeliveryConnectivity, localcapture.FailureOther, "request failed"},
 	}
 	for _, tc := range cases {

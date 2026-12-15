@@ -9,6 +9,7 @@ export type Project = {
     repoMirroring: { enabled: boolean; recordTypes: string[] };
     crossProjectAnalysis: boolean;
     aiProcessing: boolean;
+    agentEvents?: boolean;
     enabledRecordTypes?: string[];
   };
 };
@@ -83,8 +84,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   const data = await response.json();
   if (!response.ok)
-    throw new Error(
-      data.error?.message ?? `Request failed (${response.status})`,
+    throw Object.assign(
+      new Error(data.error?.message ?? `Request failed (${response.status})`),
+      { status: response.status },
     );
   return data as T;
 }

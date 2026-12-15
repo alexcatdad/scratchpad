@@ -29,6 +29,33 @@ private func present(_ value: ServiceStatus?, update: ServiceUpdateState = .curr
     #expect(p.rows.map(\.value) == ["Running", "Connected", "None"])
 }
 
+@Test func pendingAndHeldEventsAreVisibleWhenCapturesAreClear() {
+    var value = status()
+    value.pendingAgentEvents = 6
+    #expect(present(value).word == "Sync pending")
+    value.heldAgentEvents = 2
+    let p = present(value)
+    #expect(p.tone == .warning)
+    #expect(p.word == "Events held")
+    #expect(p.rows.last?.value == "6 pending · 2 held")
+    value.rejectedWork = 1
+    #expect(present(value).word == "Review work")
+}
+
+@Test func unconfiguredServiceDoesNotPromiseLocalSaving() {
+    var value = status()
+    value.configured = false
+    let p = present(value)
+    #expect(p.action == .reconnect)
+    #expect(p.rows[1].value == "Not configured")
+}
+
+@Test func blockedCapturesAreNotCountedAsRetrying() {
+    let p = present(status(pending: 1, blocked: 2, connection: "connectivity"))
+    #expect(p.detail.contains("1 capture"))
+    #expect(p.rows.last?.value == "2 captures")
+}
+
 @Test func missingServiceOffersStart() {
     let p = present(nil)
     #expect(p.tone == .off)

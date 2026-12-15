@@ -1,6 +1,12 @@
 import { type MemoryRecord, types } from "./api";
 
-export const views = ["Memory", "Projects", "Insights", "Settings"] as const;
+export const views = [
+  "Work",
+  "Memory",
+  "Projects",
+  "Insights",
+  "Settings",
+] as const;
 export type View = (typeof views)[number];
 export const filterNames = [
   "projectId",

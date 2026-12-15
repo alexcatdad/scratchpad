@@ -26,8 +26,9 @@ server accepts and choose **Connect**. Keep private keys on the computer; the
 app signs with your existing SSH key or agent. From a terminal,
 `scratchpad connect --server <origin>` does the same.
 
-Start the capture service with **Start Capture Service** in the menu bar panel
-or **Start** in **General**. Turn on **Start capture service at login** in
+The bundled CLI requests startup on demand. To resume after a manual stop,
+choose **Start Capture Service** in the menu bar panel or **Start** in
+**General**. Turn on **Start capture service at login** in
 **General** to start it whenever you log in.
 
 Then connect your coding agents: put the `scratchpad` command on your `PATH`,
@@ -146,9 +147,8 @@ go build -o ../dist/scratchpad ./cmd/scratchpad
 go build -o ../dist/scratchpad-service ./cmd/scratchpad-service
 ```
 
-The CLI talks to a running `scratchpad-service` and never starts it; the app
-normally does. These are local build instructions, not a signed release
-installation.
+The standalone CLI needs a running `scratchpad-service`. Only the CLI inside
+the app bundle requests automatic startup.
 
 ## Verify source changes
 

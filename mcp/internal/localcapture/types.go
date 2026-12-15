@@ -31,6 +31,7 @@ const (
 	OpDiscardReceipt    Operation = "discard_receipt"
 	OpSelectProject     Operation = "select_project"
 	OpStatus            Operation = "status"
+	OpStatusWithEvents  Operation = "status_with_events"
 	OpPauseDelivery     Operation = "pause_delivery"
 	OpResumeDelivery    Operation = "resume_delivery"
 	OpStop              Operation = "stop"
@@ -65,6 +66,7 @@ const (
 	ErrUnknownOperation  ErrorCode = "UNKNOWN_OPERATION"
 	ErrUnauthorizedPeer  ErrorCode = "UNAUTHORIZED_PEER"
 	ErrServiceStopped    ErrorCode = "SERVICE_STOPPED"
+	ErrNotConfigured     ErrorCode = "NOT_CONFIGURED"
 	ErrServiceQuiescing  ErrorCode = "SERVICE_QUIESCING"
 	ErrKeyUnavailable    ErrorCode = "KEY_UNAVAILABLE"
 	ErrKeyUnlockRequired ErrorCode = "KEY_UNLOCK_REQUIRED"
@@ -85,6 +87,7 @@ type WireError struct {
 
 var (
 	ErrServiceStoppedSentinel    = errors.New("service stopped")
+	ErrNotConfiguredSentinel     = errors.New("no connection configured. Run scratchpad connect first")
 	ErrServiceQuiescingSentinel  = errors.New("service quiescing")
 	ErrKeyUnavailableSentinel    = errors.New("queue encryption key unavailable")
 	ErrKeyUnlockRequiredSentinel = errors.New("queue encryption key unlock required")
@@ -183,6 +186,8 @@ type Outcome string
 const (
 	OutcomeSavedPending Outcome = "saved_pending"
 	OutcomeDelivered    Outcome = "delivered"
+	OutcomeRejected     Outcome = "rejected"
+	OutcomeDiscarded    Outcome = "discarded"
 )
 
 type ReceiptState string
@@ -225,12 +230,16 @@ type Redaction struct {
 }
 
 type Receipt struct {
+	WorkDraft        json.RawMessage `json:"workDraft,omitempty"`
+	WorkAttempts     int             `json:"workAttempts,omitempty"`
 	ReceiptID        string          `json:"receiptId"`
 	State            ReceiptState    `json:"state"`
 	AcceptedAt       string          `json:"acceptedAt"`
 	ClientSavedAt    string          `json:"clientSavedAt,omitempty"`
 	CentralRecordID  string          `json:"centralRecordId,omitempty"`
 	CentralProjectID string          `json:"centralProjectId,omitempty"`
+	WorkID           string          `json:"workId,omitempty"`
+	WorkVersion      int             `json:"workVersion,omitempty"`
 	ServerRecordedAt string          `json:"serverRecordedAt,omitempty"`
 	DeliveryCode     DeliveryCode    `json:"deliveryCode,omitempty"`
 	NextAttemptAt    string          `json:"nextAttemptAt,omitempty"`
@@ -247,9 +256,10 @@ type CaptureResponse struct {
 }
 
 type ListReceiptsRequest struct {
-	Limit  int          `json:"limit,omitempty"`
-	Cursor string       `json:"cursor,omitempty"`
-	State  ReceiptState `json:"state,omitempty"`
+	WorkProjectID string       `json:"workProjectId,omitempty"`
+	Limit         int          `json:"limit,omitempty"`
+	Cursor        string       `json:"cursor,omitempty"`
+	State         ReceiptState `json:"state,omitempty"`
 }
 
 type ListReceiptsResponse struct {
@@ -282,15 +292,21 @@ type DeliverySummary struct {
 }
 
 type ServiceStatus struct {
-	Lifecycle        Lifecycle        `json:"lifecycle"`
-	Pending          int              `json:"pending"`
-	Blocked          int              `json:"blocked"`
-	Rejected         int              `json:"rejected"`
-	NeedsSelection   int              `json:"needsSelection"`
-	KeyAvailable     bool             `json:"keyAvailable"`
-	StorageAvailable bool             `json:"storageAvailable"`
-	LastDelivery     *DeliverySummary `json:"lastDelivery,omitempty"`
-	Connection       ConnectionStatus `json:"connection"`
+	Lifecycle          Lifecycle        `json:"lifecycle"`
+	Pending            int              `json:"pending"`
+	PendingAgentEvents int              `json:"pendingAgentEvents,omitempty"`
+	HeldAgentEvents    int              `json:"heldAgentEvents,omitempty"`
+	PendingWork        int              `json:"pendingWork,omitempty"`
+	HeldWork           int              `json:"heldWork,omitempty"`
+	RejectedWork       int              `json:"rejectedWork,omitempty"`
+	Configured         *bool            `json:"configured,omitempty"`
+	Blocked            int              `json:"blocked"`
+	Rejected           int              `json:"rejected"`
+	NeedsSelection     int              `json:"needsSelection"`
+	KeyAvailable       bool             `json:"keyAvailable"`
+	StorageAvailable   bool             `json:"storageAvailable"`
+	LastDelivery       *DeliverySummary `json:"lastDelivery,omitempty"`
+	Connection         ConnectionStatus `json:"connection"`
 	// LastError is the most recent remote failure observed since the
 	// configuration last changed. It is held in memory only and stays set
 	// after a later success; its At shows when it happened.

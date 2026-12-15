@@ -40,8 +40,7 @@ steps are one command:
 agent and saves the connection only after the proof succeeds. Pass
 `--public-key <file.pub>` to choose among several accepted keys and
 `--agent-socket <path>` for a non-default agent. The server must be an HTTPS
-origin, or HTTP on loopback. Approve or unlock the agent when it asks. The
-capture service must already be running; `connect` does not start it.
+origin, or HTTP on loopback. Approve or unlock the agent when it asks.
 
 Check the result:
 
@@ -82,12 +81,10 @@ scratchpad --version
 The symlink follows the app, so upgrades through Homebrew need no further step.
 The examples below assume `scratchpad` is on your `PATH`.
 
-The command **never starts the capture service**. A service started from a
-sandboxed agent shell would inherit that sandbox, so when the service is stopped
-the command says so and exits. Start it with **Start Capture Service** in the
-menu bar panel or **Start** in **General**, or turn on **Start capture service
-at login** in **General**. A service you stopped yourself stays stopped until
-you start it again.
+The bundled command asks macOS to start the capture service in the background
+when needed. You can also enable **Start capture service at login** in
+**General**. If you stopped collection yourself, choose **Start Capture
+Service** in the menu bar panel to allow it again.
 
 ## Report agent mistakes with hooks
 
@@ -123,10 +120,11 @@ the command, so hooks work without your `PATH`.
   trust the new hooks. Codex skips a hook until you trust it, and again if its
   definition ever changes.
 
-Every hook is the same command and prints nothing. Most run in the background;
-the end-of-session hook, and the Codex interrupt hook, run briefly in the
-foreground. If the capture service is stopped, the event is not recorded and the
-agent is not disturbed.
+Hooks keep stdout empty. Most run in the background. End-of-session hooks
+and the Codex interrupt hook run briefly in the foreground. An intentionally
+filtered event or one saved locally exits 0. Failed or unconfirmed intake
+exits 1 and writes a diagnostic to stderr. Check the harness log for background
+failures. Local acceptance does not guarantee delivery to the server.
 
 Storage is opt-in per project and off by default. The server stores events only
 for a project whose `agentEvents` setting is `true`, and discards events for
@@ -320,9 +318,8 @@ participating projects. See [Optional AI](/scratchpad/guides/ai/).
 
 ## Diagnose a problem
 
-- “The Scratchpad capture service is not running”: choose **Start Capture
-  Service** in the Scratchpad menu bar panel, then retry. The command will not
-  start it for you.
+- Service unavailable after activation: run `scratchpad status` in a terminal.
+  If you stopped collection, choose **Start Capture Service** in the menu bar.
 - `command not found`: call the full path in the app bundle, or add the symlink
   above.
 - Authentication or connection failures: run `scratchpad status` and check the

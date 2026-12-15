@@ -66,7 +66,9 @@ private final class DiscoveryProtocol: URLProtocol, @unchecked Sendable {
     try Data("invalid public key".utf8).write(to: ssh.appendingPathComponent("invalid.pub"))
     try FileManager.default.createSymbolicLink(
         at: ssh.appendingPathComponent("symlink.pub"), withDestinationURL: ssh.appendingPathComponent("id_ed25519"))
-    let keys = try SSHKeyDiscovery.localCandidates(home: root, environment: [:])
+    let keys = try SSHKeyDiscovery.localCandidates(
+        home: root, preferredAgentSocket: root.appendingPathComponent("missing.sock").path, environment: [:])
+    #expect(keys.first?.agentSocket == "")
     #expect(keys.count == 1)
     #expect(keys.first?.publicKey == syntheticKey)
     #expect(keys.first?.label == "first.pub (load in SSH agent)")

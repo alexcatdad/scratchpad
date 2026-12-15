@@ -1,7 +1,7 @@
 # Scratchpad product requirements
 
 Consolidated 20 October 2026. This document defines the current single-owner
-product and its planned enterprise direction. [Architecture](architecture.md),
+product and its project workflows. [Architecture](architecture.md),
 [API contracts](api.md) and [OpenAPI](openapi.json) specify implementation and
 wire behavior. [The earlier PRD](archive/p0-baseline/prd.md), existing ADRs and
 `decisions.jsonl` retain historical requirements and accepted clarifications.
@@ -15,9 +15,24 @@ happened, what evidence supports it and what remains uncertain.
 
 The core product works without AI, PostgreSQL, GitHub or repository writes. One
 installation represents one owner with multiple credentials. The dashboard
-supports inspection, curation, audit and configuration; agent workflows use the
-local `scratchpad` command. This is not an issue tracker or autonomous policy
-authority.
+shows open work, project guidance and recent activity. Agents share work
+through the local `scratchpad` command. The owner controls project settings
+and reviews suggestions. External tickets can remain the source of scope.
+
+## Work and handoffs
+
+Track assignments independently of memory records. Each task has a stable ID
+and versioned updates. Agents and the owner can record progress, blockers,
+next actions and verification. Keep the submitting credential separate from
+the reported agent, session and assignee. Preserve every revision. Reject
+stale edits and replay identical requests without duplicating them.
+
+A project brief combines a bounded memory view, concurrent open work and
+warnings about repeated tool failures in opted-in activity. Warnings cite
+events and do not establish a common cause. Preserve user decisions and
+source evidence independently of model output. Offline task intake needs
+an explicit project ID. The local receipt distinguishes pending delivery
+from a confirmed revision.
 
 ## Current source product
 
@@ -141,8 +156,10 @@ the local capture service.
 - The app bundles `scratchpad`, the capture service and the Keychain helper. It
   no longer ships `scratchpad-mcp` or the page that wrote MCP client
   configuration.
-- `scratchpad connect` configures the capture service from a terminal. Like
-  every command, it never starts the service; the app and its login item do.
+- `scratchpad connect` configures the capture service from a terminal. The
+  bundled command requests background activation on macOS for tools, status,
+  connection and retained hooks. A manual stop persists until explicit start.
+  Hooks exit nonzero on failed or unconfirmed local intake.
 - The `scratchpad-mcp` source stays as a test harness and is not a supported
   client path.
 
@@ -229,12 +246,11 @@ proven. Compare representative concurrent-agent behavior and report measured
 limitations. Local tests, canonical GitHub CI, publication and deployed acceptance
 remain separate evidence. Follow [P0 verification](runbooks/p0-consolidation.md).
 
-## Planned enterprise direction — P1
+## Out of scope for the single-owner product
 
-Future work includes GitHub App user/installation identity, multiple users and
+This scope excludes GitHub App user/installation identity, multiple users and
 teams, organization/project membership, per-project authorization, user-bound
-agent credentials and permission-aware retrieval/RAG. These are planned rather
-than implemented. Existing owner OAuth, immutable history and project consent
+agent credentials and permission-aware retrieval/RAG. These remain outside the current product. Existing owner OAuth, immutable history and project consent
 are foundations, not multi-user authorization.
 
 Enterprise design must enforce permissions across records, search, context,

@@ -119,6 +119,7 @@ export function Capture({
           void save();
         }}
         onChange={change}
+        inert={busy}
       >
         <div className="form-grid">
           <label>
@@ -157,7 +158,11 @@ export function Capture({
             >
               {availableTypes.map((t) => (
                 <option key={t} value={t}>
-                  {label(t)}
+                  {t === "adr"
+                    ? "Decision · Architecture"
+                    : t === "business_decision"
+                      ? "Decision · Business"
+                      : label(t)}
                 </option>
               ))}
             </select>

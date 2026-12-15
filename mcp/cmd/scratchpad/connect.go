@@ -53,12 +53,24 @@ func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	sockets := agentSockets(*agentSocket)
+	if *agentSocket != "" && len(sockets) == 0 {
+		fmt.Fprintln(stderr, "The selected SSH agent socket is unavailable. Check --agent-socket and try again.")
+		return 1
+	}
 	var candidates []keyCandidate
 	if *publicKeyFile != "" {
 		key, err := readPublicKeyFile(*publicKeyFile, firstOr(sockets, ""))
 		if err != nil {
 			fmt.Fprintln(stderr, err)
 			return 1
+		}
+		if len(sockets) > 1 {
+			for _, loaded := range agentKeys(sockets) {
+				if loaded.fingerprint == key.fingerprint {
+					key.agentSocket = loaded.agentSocket
+					break
+				}
+			}
 		}
 		candidates = []keyCandidate{key}
 	} else {
@@ -94,7 +106,7 @@ func runConnect(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		fmt.Fprintf(stderr, "scratchpad: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Proving possession of %s; approve or unlock your SSH agent if asked.\n", key.fingerprint)
+	fmt.Fprintf(stdout, "Requesting an SSH signature for %s. Approve the signature if prompted.\n", key.fingerprint)
 	result, err := client.VerifyConfiguration(ctx, cfg)
 	if err != nil {
 		fmt.Fprintf(stderr, "Connection failed: %v\n", err)
@@ -129,11 +141,14 @@ func agentSockets(preferred string) []string {
 				return
 			}
 		}
-		if _, err := os.Stat(s); err == nil { //nolint:gosec // fixed candidate SSH agent socket paths under the user's home
+		if info, err := os.Stat(s); err == nil && info.Mode()&os.ModeSocket != 0 && filepath.IsAbs(s) { //nolint:gosec // fixed candidate SSH agent socket paths under the user's home
 			out = append(out, s)
 		}
 	}
-	add(preferred)
+	if preferred != "" {
+		add(preferred)
+		return out
+	}
 	add(os.Getenv("SSH_AUTH_SOCK"))
 	if home, err := os.UserHomeDir(); err == nil {
 		add(filepath.Join(home, "Library", "Group Containers", "2BUA8C4S2C.com.1password", "t", "agent.sock"))
@@ -141,12 +156,15 @@ func agentSockets(preferred string) []string {
 	return out
 }
 
-func discoverKeys(sockets []string) []keyCandidate {
+func agentKeys(sockets []string) []keyCandidate {
 	var candidates []keyCandidate
 	for _, socket := range sockets {
-		cmd := exec.Command("ssh-add", "-L")
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		cmd := exec.CommandContext(ctx, "ssh-add", "-L")
+		cmd.WaitDelay = time.Second
 		cmd.Env = append(os.Environ(), "SSH_AUTH_SOCK="+socket)
 		output, err := cmd.Output()
+		cancel()
 		if err != nil {
 			continue
 		}
@@ -156,6 +174,11 @@ func discoverKeys(sockets []string) []keyCandidate {
 			}
 		}
 	}
+	return candidates
+}
+
+func discoverKeys(sockets []string) []keyCandidate {
+	candidates := agentKeys(sockets)
 	if home, err := os.UserHomeDir(); err == nil {
 		files, _ := filepath.Glob(filepath.Join(home, ".ssh", "*.pub"))
 		sort.Strings(files)

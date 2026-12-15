@@ -87,10 +87,12 @@ public enum SSHKeyDiscovery {
         ] {
             if !socket.isEmpty && !sockets.contains(socket) { sockets.append(socket) }
         }
+        var reachableSocket: String?
         for socket in sockets {
             guard FileManager.default.fileExists(atPath: socket),
                 let output = try? publicAgentKeys(socket: socket, environment: environment)
             else { continue }
+            if reachableSocket == nil { reachableSocket = socket }
             for line in output.split(separator: "\n") {
                 if let key = SSHKeyCandidate.parse(String(line), label: "SSH agent", agentSocket: socket) {
                     candidates.append(key)
@@ -108,7 +110,8 @@ public enum SSHKeyDiscovery {
                 values.isRegularFile == true, values.isSymbolicLink != true, (values.fileSize ?? Int.max) <= 32_768,
                 let contents = try? String(contentsOf: file, encoding: .utf8),
                 let key = SSHKeyCandidate.parse(
-                    contents, label: "\(file.lastPathComponent) (load in SSH agent)", agentSocket: sockets.first ?? "",
+                    contents, label: "\(file.lastPathComponent) (load in SSH agent)",
+                    agentSocket: reachableSocket ?? "",
                     publicKeyPath: file.path)
             else { continue }
             candidates.append(key)
@@ -200,7 +203,7 @@ public enum SSHKeyDiscoveryError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .invalidServer: "Enter the server's HTTPS origin without a path. HTTP is supported only on localhost."
-        case .agentUnavailable: "The SSH agent is unavailable. Unlock it and retry."
+        case .agentUnavailable: "The SSH agent did not return keys. Check its socket and loaded keys."
         case .serverUnavailable:
             "Could not check keys with this Scratchpad server. Check the URL, network access and server version."
         case .rateLimited: "The server is limiting authentication attempts. Wait a minute before checking keys again."

@@ -70,8 +70,8 @@ the app's window, for terminals and agents:
 `connect` uses the same key sources, server eligibility check and possession
 proof as the app, and saves the configuration only after the proof succeeds.
 Pass `--public-key <file.pub>` to choose among several accepted keys and
-`--agent-socket <path>` for a non-default agent. The capture service must be
-running; the command never starts it. `status` prints
+`--agent-socket <path>` for a non-default agent. The bundled CLI requests
+on-demand startup and respects a manual stop. `status` prints
 `{"service": …, "configuration": …}` as JSON; `configuration` appears once one is
 saved. When `service.connection.state` is not `connected`, `service.lastError`
 names the cause (for example `timeout`, `dns`, `tls` or `auth`) and when it

@@ -1657,6 +1657,12 @@ Go analysis completes with `artifactIds: []` and persisted `AI_INSUFFICIENT_EVID
 
 New ordinary embeddings mark exact persisted-source hashes with `sourceHashVersion: "exact-json-v1"`. Historical unmarked embeddings retain compatibility with their previous float64 source hash, while semantic responses and current-source fences preserve exact immutable JSON numbers. Provider input remains title plus rendered content; this hash transition does not require rebuilding vectors.
 
+When compatible embeddings exist, the Go backend adds `indexCoverage` to
+`POST /search/semantic` responses. `complete` means all eligible sources have
+compatible embeddings. With `incomplete`, the result may omit matches. An
+`indexRequired: true` response omits coverage. Older servers can omit coverage
+on any response.
+
 ### Suggestions and documents
 
 `GET /suggestions` returns `{suggestions}` and accepts `projectId`, repeated `projectIds`, and `crossProject=true` filters. On the Go backend, `limit` defaults to 100 readable artifacts and accepts 1–200. Follow the optional opaque `nextCursor` with `cursor` in the same scope; `hasMore` is true only when another currently readable artifact exists. Invalid limits, empty or malformed cursors, and scope changes with a cursor return HTTP 400. Ordering compares creation timestamp instants descending and the existing stored-time/ID tie order. Privacy filtering precedes page completion; hidden artifacts do not produce continuation or count hints. Bulk validation uses a consistent read-only snapshot, with current authorization, global AI enablement and selected dependency-project consent rechecked before response. MCP `get_suggestions` forwards optional `limit` and `cursor`, preserving continuation metadata; explicit pagination against a legacy response fails clearly. Insights replaces bounded pages with Latest/Older controls and resets continuation when its scope changes. Artifact kinds are `summary`, `classification`, `duplicate_candidate`, `relationship_candidate`, `contradiction`, `cluster`, `pattern`, `recommendation`, and `export`. Artifacts retain source IDs, participating project IDs, generator metadata, creation/generation timestamps, derived authority, and review status `pending`, `accepted`, or `rejected`.
@@ -1931,8 +1937,9 @@ original input replays the stored, redacted capture; it is not a conflict.
 
 The bundled `scratchpad` command needs no server configuration. Its tools and central
 HTTP contracts are unchanged; the collector now performs their authenticated
-server requests. The private IPC `online_request` permits only the existing
-read, project-resolution and optional AI tool routes. Capture creation and
+server requests. The private IPC `online_request` permits the listed read,
+project-resolution, work and optional AI tool routes. The collector queues
+`POST /work` locally before sending it. Capture creation and
 server authentication/administration routes cannot use this operation. Online
 requests have a 120-second bound and the existing 4 MiB IPC frame limit; oversized
 responses report `RESPONSE_TOO_LARGE`. The command receives operation results, never
@@ -2017,3 +2024,71 @@ page, including the last, so a reader keeps it and asks again later.
 
 `ProjectSettings.agentEvents` is an optional boolean. The server writes it only
 when it is true; absent means false.
+
+## Work and agent activity
+
+These routes accept an authenticated browser or machine session. Browser writes
+require the configured origin. Schema 5 adds append-only work revisions without
+changing historical captures. Operational database backups include work and
+retry identities. Native knowledge archives exclude both.
+
+### Task creation and handoff
+
+`POST /api/v1/work` accepts a JSON object up to 64 KiB. Supply `projectId`
+and a stable `requestId` for every edit. Both use the opaque identifier rules.
+Create a task with a nonempty `title`, omitting `id` and `expectedVersion`.
+To update, send the same project, the server-assigned task `id` and its latest
+`expectedVersion` or `If-Match` header. Include at least one task field.
+
+| Field                                               | Meaning                                         | Maximum UTF-8 bytes |
+| --------------------------------------------------- | ----------------------------------------------- | ------------------- |
+| `title`                                             | Task description                                | 512                 |
+| `status`                                            | `todo` (default), `active`, `blocked` or `done` | 7                   |
+| `owner`                                             | Assignment                                      | 256                 |
+| `branch`                                            | Git branch                                      | 512                 |
+| `progress`, `blocker`, `nextAction`, `verification` | Handoff and result                              | 8192 each           |
+| `agent`, `sessionId`                                | Descriptive attribution for this edit only      | 128 and 512         |
+
+Omitted task fields retain their previous value. Send an empty string to clear
+an optional field. The server trims text, rejects common credential formats
+and limits each serialized revision to 32 KiB. HTTP 200 returns the full
+revision, including `id`, `projectId`, `version` starting at 1, `createdAt`,
+`updatedAt` and server-authenticated `actor` with `kind` and
+`credentialFingerprint`. An agent label does not override the credential.
+
+Retry with the same project, request ID, body, authenticated identity and
+precondition to receive the original revision, even after later edits.
+Reusing a request ID in that project with different input or editing a stale
+version returns 409 `CONFLICT`. A missing edit precondition returns 428
+`PRECONDITION_REQUIRED`. Unknown projects and tasks return 404.
+
+The CLI `save-work` tool can queue an edit offline with an explicit project ID.
+`saved_pending` acknowledges local intake with a receipt. `delivered` includes
+the server revision. Check the receipt for the outcome of deferred delivery.
+
+### Current work and history
+
+`GET /api/v1/work` returns `{items, nextCursor?}` newest first by commit order.
+The default contains the latest revision of each task across projects. Filter
+by `projectId`, task `id` or `status`. `status=open` excludes done tasks.
+`history=true` lists individual revisions and applies filters to each revision.
+The default page size is 50. Pass `limit` from 1 to 100 and follow `nextCursor`
+using `cursor` with unchanged filters and preview mode for a consistent snapshot.
+
+`compact=true` clips title, owner, branch and the four handoff fields to at
+most 120 UTF-16 units each. `truncatedFields` names clipped fields when present.
+Read the task by ID without compact mode for full details. Use `history=true`
+and match the version to recover an older revision.
+
+### Recent project activity
+
+`GET /api/v1/activity?projectId=...` requires exactly one project and returns
+`{projectId, enabled, events, warnings}`. When agent events are disabled both
+lists are empty. Otherwise the latest 50 stored events appear newest first with
+server ID, agent, session ID, kind, occurrence time and optional tool name.
+Summaries exclude prompts, tool inputs, outputs and errors.
+
+Two or more uninterrupted `tool_failure` events for the same named tool in this
+sample produce a warning with `tool`, `count`, `message` and cited `eventIds`.
+The count measures repeated failures and cannot establish a common cause.
+Warnings are computed on read and disappear with their evidence.

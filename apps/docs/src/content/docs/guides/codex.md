@@ -50,10 +50,9 @@ mkdir -p "$HOME/.agents/skills"
 cp -R -i skills/scratchpad-memory "$HOME/.agents/skills/"
 ```
 
-The command never starts the capture service. A service started from Codex's
-sandboxed shell would inherit the sandbox, so if the service is stopped Codex
-sees an error asking you to start it. Choose **Start Capture Service** in the
-Scratchpad menu bar panel and ask Codex to retry.
+The bundled command asks macOS to start the service in the background.
+If you stopped it manually, choose **Start Capture Service** in the
+Scratchpad menu bar panel before retrying.
 
 The command talks to the capture service over a private socket in `/tmp`. If
 Codex's sandbox blocks it, allow that call or run it outside the sandbox.

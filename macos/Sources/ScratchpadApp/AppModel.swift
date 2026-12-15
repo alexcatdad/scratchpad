@@ -23,6 +23,16 @@ final class AppModel: ObservableObject {
         }
     }
     @Published private(set) var verified: VerifyResult?
+    @Published private(set) var savedConfiguration = ServiceConfiguration()
+    var hasConnectionDraft: Bool {
+        if configuration != savedConfiguration { return true }
+        guard let selectedSSHKey else { return false }
+        return selectedSSHKey != savedConfiguration.credentialFingerprint
+            || sshKeys.first(where: { $0.id == selectedSSHKey })?.agentSocket != savedConfiguration.sshAgentSocket
+    }
+    var canCheckConnection: Bool {
+        !busy && !hasConnectionDraft && !configuration.serverURL.isEmpty && !configuration.credentialFingerprint.isEmpty
+    }
     @Published private(set) var sshKeys: [SSHKeyCandidate] = []
     @Published var selectedSSHKey: String?
     @Published private(set) var keyDiscoveryMessage: String?
@@ -108,6 +118,7 @@ final class AppModel: ObservableObject {
         statusObservedAt = .now
         self.receipts = receipts
         self.configuration = configuration
+        self.savedConfiguration = configuration
     }
 
     func refresh() {
@@ -118,7 +129,7 @@ final class AppModel: ObservableObject {
         Task { @MainActor [weak self] in
             let outcome: OperationOutcome<ServiceStatus> = await Task.detached {
                 do {
-                    return .success(try ServiceClient().call("status", body: EmptyBody(), as: ServiceStatus.self))
+                    return .success(try ServiceClient().status())
                 } catch { return .failure(error.localizedDescription) }
             }.value
             guard let self, self.isCurrentObservation(revision) else { return }
@@ -248,30 +259,33 @@ final class AppModel: ObservableObject {
             { try client.call("get_configuration", body: EmptyBody(), as: ConfigurationResult.self) },
             queueKey: "configuration-read"
         ) { result in
+            self.savedConfiguration = result.configuration
             guard self.configurationRevision == revision else { return }
             if self.configuration != result.configuration { self.configuration = result.configuration }
         }
     }
     func saveConfiguration() {
-        let client = self.client
         let configuration = self.configuration
-        perform({
-            try client.saveConfiguration(configuration); return EmptyResponse()
-        }) { _ in
-            self.verified = nil
-            self.errorMessage = "Connection settings saved. Verify the connection before relying on delivery."
-        }
+        connect { configuration }
     }
     func verifyConnection() {
         let client = ServiceClient(timeout: ServiceClient.timeout(for: "verify_connection"))
         let revision = configurationRevision
         verified = nil
         perform(
-            { try client.call("verify_connection", body: EmptyBody(), as: VerifyResult.self) },
+            {
+                let result = try client.call("verify_connection", body: EmptyBody(), as: VerifyResult.self)
+                let saved = try client.call("get_configuration", body: EmptyBody(), as: ConfigurationResult.self)
+                return ConnectedKey(configuration: saved.configuration, verification: result)
+            },
             completion: { result in
-                guard self.configurationRevision == revision else { return }
-                self.verified = result
+                self.savedConfiguration = result.configuration
                 self.refresh()
+                guard self.configurationRevision == revision else { return }
+                guard self.configuration == result.configuration,
+                    result.verification.serverURL == self.configuration.serverURL
+                else { return }
+                self.verified = result.verification
             },
             onFailure: { _ in
                 self.refresh()
@@ -309,8 +323,8 @@ final class AppModel: ObservableObject {
                     ?? (eligible.count == 1 ? eligible.first?.id : nil)
                 self.keyDiscoveryMessage =
                     eligible.isEmpty
-                    ? "No accepted local key was found. Unlock your SSH agent and confirm the server has linked your GitHub account and synchronized this machine's public key. Independent enrolled keys also work."
-                    : "Found \(eligible.count) accepted key\(eligible.count == 1 ? "" : "s"). Connect to prove possession; your signer may ask you to unlock or approve."
+                    ? "No matching key found. Check the loaded SSH keys and the server’s enrolled or synchronized public keys."
+                    : "Found \(eligible.count) accepted key\(eligible.count == 1 ? "" : "s"). Choose Connect to verify and save."
             } catch {
                 if self.configurationRevision == revision { self.errorMessage = error.localizedDescription }
             }
@@ -320,31 +334,35 @@ final class AppModel: ObservableObject {
     func connectSSHKey() {
         guard let candidate = sshKeys.first(where: { $0.id == selectedSSHKey }) else { return }
         let serverURL = configuration.serverURL
-        let agentSocket = configuration.sshAgentSocket
+        connect {
+            let support = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            return try candidate.configuration(
+                serverURL: serverURL,
+                directory: support.appendingPathComponent("Scratchpad/public-keys", isDirectory: true))
+        }
+    }
+
+    private func connect(_ proposed: @escaping @Sendable () throws -> ServiceConfiguration) {
         let revision = configurationRevision
+        verified = nil
         let client = ServiceClient(timeout: ServiceClient.timeout(for: "verify_connection"))
         perform(
             {
-                let support = try FileManager.default.url(
-                    for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                let configuration = try candidate.configuration(
-                    serverURL: serverURL,
-                    directory: support.appendingPathComponent("Scratchpad/public-keys", isDirectory: true))
+                let configuration = try proposed()
                 let verification = try client.call(
                     "verify_connection", body: ConfigurationBody(configuration: configuration), as: VerifyResult.self)
                 return ConnectedKey(configuration: configuration, verification: verification)
             },
             completion: { result in
-                guard self.configurationRevision == revision, self.configuration.serverURL == serverURL,
-                    self.configuration.sshAgentSocket == agentSocket
-                else { return }
+                self.savedConfiguration = result.configuration
+                self.refresh()
+                guard self.configurationRevision == revision else { return }
+                self.clearDiscoveredKeys()
                 self.configuration = result.configuration
                 self.verified = result.verification
-                self.refresh()
             },
-            onFailure: { message in
-                self.errorMessage =
-                    message + " Unlock your SSH agent and confirm the selected key is loaded, then retry."
+            onFailure: { _ in
                 self.refresh()
             })
     }
@@ -397,7 +415,7 @@ final class AppModel: ObservableObject {
             for _ in 0..<20 {
                 let outcome: OperationOutcome<ServiceStatus> = await Task.detached {
                     do {
-                        return .success(try ServiceClient().call("status", body: EmptyBody(), as: ServiceStatus.self))
+                        return .success(try ServiceClient().status())
                     } catch { return .failure(error.localizedDescription) }
                 }.value
                 guard let self, self.isCurrentStartIntent(revision) else { return }

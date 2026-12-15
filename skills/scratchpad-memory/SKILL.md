@@ -11,6 +11,21 @@ and authenticates. The `scratchpad` command (installed with the Scratchpad app)
 supplies project discovery, the tools and optional repository mirroring. Set up or
 repair the connection with the `scratchpad-connect` skill.
 
+## Start or hand off work
+
+Use `scratchpad brief` for current project guidance, open tasks and recent
+failure warnings. Warnings describe observed tool failures and do not prove
+a common cause. Check source records and any truncated fields before acting.
+
+Use `scratchpad list-work -f status=open` for assignments. Read
+`scratchpad tools save-work` before creating a task or recording a handoff.
+Use a stable requestId per edit, the current id and expectedVersion for
+updates, and an explicit projectId when offline. Report queued edits as
+pending until the receipt confirms delivery. Inspect pending or rejected
+drafts with `scratchpad list-work -f projectId=PROJECT_ID -F outbox=true`.
+After restoring authentication, retry the identical draft and request ID. After a conflict read the
+latest version before reconciling. Keep accepted decisions in memory.
+
 ## Run the CLI
 
 Every tool below is a `scratchpad` subcommand; underscores become dashes
@@ -27,9 +42,9 @@ that always runs the installed version.
   message is on stderr.
 - The project resolves from the current directory, so run commands from the
   active checkout (or pass `-f workingDirectory=<abs path>` / `-f projectId=<id>`).
-- `scratchpad status` shows the local capture service. If it reports the service
-  is not running, ask the owner to choose Start Capture Service in the
-  Scratchpad menu bar panel. The CLI never starts the service itself.
+- `scratchpad status` checks local service health. The bundled CLI requests
+  on-demand activation on macOS. A manual stop persists until the owner
+  chooses Start Capture Service in the menu bar panel.
 
 Tool names below are logical names. Older installs may lack some tools. If the
 CLI is unavailable, report that memory could not be read or saved and continue

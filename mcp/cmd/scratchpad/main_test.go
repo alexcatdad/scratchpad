@@ -4,8 +4,11 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -53,6 +56,11 @@ func TestEveryMCPToolIsACommand(t *testing.T) {
 	code, stdout, stderr := runCLI(t, offlineSession(t), "", "tools")
 	if code != 0 {
 		t.Fatalf("tools exited %d: %s", code, stderr)
+	}
+	for _, name := range []string{"list-work", "save-work", "brief"} {
+		if !strings.Contains(stdout, name+" ") {
+			t.Errorf("missing work command %s", name)
+		}
 	}
 	for _, tool := range listed.Tools {
 		command := strings.ReplaceAll(tool.Name, "_", "-")
@@ -135,7 +143,11 @@ func (f fakeStatus) GetConfiguration(context.Context) (localcapture.ServiceConfi
 	return localcapture.ServiceConfiguration{ServerURL: "https://memory.example.test"}, nil
 }
 
-func TestRequireServiceNeverStartsTheCollector(t *testing.T) {
+func (f fakeStatus) StatusWithEvents(ctx context.Context) (localcapture.ServiceStatus, error) {
+	return f.Status(ctx)
+}
+
+func TestRequireServiceReportsUnavailableCollector(t *testing.T) {
 	ctx := context.Background()
 	if err := requireService(ctx, fakeStatus{}); err != nil {
 		t.Fatal(err)
@@ -153,5 +165,64 @@ func TestRequireServiceNeverStartsTheCollector(t *testing.T) {
 	}
 	if code := printStatus(ctx, fakeStatus{err: errors.New("down")}, &out, &errOut); code != 1 {
 		t.Fatalf("status error should exit 1, got %d", code)
+	}
+}
+
+func TestActivationConfinedToBundledCLIAndDefaultSocket(t *testing.T) {
+	const command = "/Applications/Scratchpad.app/Contents/Helpers/scratchpad"
+	if activationBundle(command, "") != "/Applications/Scratchpad.app" ||
+		activationBundle(command, "/tmp/test.sock") != "" || activationBundle("/tmp/scratchpad", "") != "" {
+		t.Fatal("unexpected activation eligibility")
+	}
+}
+
+func TestActivationWaitsForReadyService(t *testing.T) {
+	calls, starts := 0, 0
+	probe := func(context.Context) (localcapture.ServiceStatus, error) {
+		calls++
+		if calls < 3 {
+			return localcapture.ServiceStatus{}, localcapture.ErrServiceStoppedSentinel
+		}
+		return localcapture.ServiceStatus{Lifecycle: localcapture.LifecyclePaused}, nil
+	}
+	start := func(context.Context) error { starts++; return nil }
+	status, err := serviceStatus(t.Context(), probe, start)
+	if err != nil || starts != 1 || status.Lifecycle != localcapture.LifecyclePaused {
+		t.Fatalf("startup: status=%v err=%v starts=%d", status.Lifecycle, err, starts)
+	}
+	failed := fakeStatus{err: localcapture.ErrStorageFailedSentinel}
+	if _, err := serviceStatus(t.Context(), failed.Status, start); !errors.Is(err, failed.err) || starts != 1 {
+		t.Fatalf("must not activate on storage failure: %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := fakeStatus{err: localcapture.ErrServiceStoppedSentinel}
+	_, err = serviceStatus(ctx, stopped.Status, func(context.Context) error { cancel(); return nil })
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("startup ignored cancellation: %v", err)
+	}
+}
+
+func TestActivationNeverForcesRestartOrClearsManualStop(t *testing.T) {
+	const bundle = "/Applications/Scratchpad Test.app"
+	database := filepath.Join(t.TempDir(), "synthetic.sqlite")
+	for _, registered := range []bool{true, false} {
+		var commands [][]string
+		err := requestActivation(t.Context(), bundle, database, func(cmd *exec.Cmd) error {
+			commands = append(commands, cmd.Args)
+			if !registered && len(commands) == 1 {
+				return errors.New("login agent not registered")
+			}
+			return nil
+		})
+		if err != nil || len(commands) != 1 && registered || len(commands) != 2 && !registered {
+			t.Fatalf("registered=%t commands=%v err=%v", registered, commands, err)
+		}
+		target := fmt.Sprintf("gui/%d/com.alexcatdad.scratchpad.service", os.Getuid())
+		if !slices.Equal(commands[0], []string{"/bin/launchctl", "kickstart", target}) {
+			t.Fatalf("unexpected launchd request: %v", commands)
+		}
+		if !registered && !slices.Equal(commands[1], []string{"/usr/bin/open", "-g", "-j", "-n", bundle, "--args", "--activate-service"}) {
+			t.Fatalf("unexpected LaunchServices fallback: %v", commands)
+		}
 	}
 }

@@ -101,7 +101,7 @@ var sqliteMigrations = []migration{{1, []string{
 	`CREATE TABLE identities(identity TEXT PRIMARY KEY,project_id TEXT NOT NULL)`,
 	`CREATE TABLE retries(scope TEXT NOT NULL,key TEXT NOT NULL,request TEXT NOT NULL,response TEXT NOT NULL,PRIMARY KEY(scope,key))`,
 	`CREATE VIRTUAL TABLE record_search USING fts5(record_id UNINDEXED,title,content)`,
-}}, {2, []string{`CREATE INDEX entities_created ON entities(kind,created_at,id)`}}, {3, sqliteContextHeaderStatements()}, {4, sqliteAgentEventStatements()}}
+}}, {2, []string{`CREATE INDEX entities_created ON entities(kind,created_at,id)`}}, {3, sqliteContextHeaderStatements()}, {4, sqliteAgentEventStatements()}, {5, workStatements("sqlite")}}
 
 func (s *Store) migrate(ctx context.Context) error {
 	conn, err := s.DB.Conn(ctx)
@@ -229,6 +229,11 @@ func validate(ctx context.Context, q queryer, engine string) (int, error) {
 	}
 	if err := validateAgentEvents(ctx, q, engine, version); err != nil {
 		return 0, err
+	}
+	if version >= 5 {
+		if err := validateWork(ctx, q, engine); err != nil {
+			return 0, err
+		}
 	}
 	return version, nil
 }

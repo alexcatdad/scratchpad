@@ -13,6 +13,15 @@ import (
 	"time"
 )
 
+func testEventRoute(t *testing.T, store *Store) string {
+	t.Helper()
+	config, err := store.configuration()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return store.agentEventRoute(config)
+}
+
 func agentEvent(id, text string) AgentEventRequest {
 	return AgentEventRequest{Event: json.RawMessage(fmt.Sprintf(`{"schemaVersion":1,"eventId":%q,"agent":"codex","kind":"prompt","sessionId":"s1","text":%q}`, id, text))}
 }
@@ -31,7 +40,8 @@ func TestAgentEventIsRedactedEncryptedAndQueuedInOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	batch, err := store.agentEventBatch(10)
+	route := testEventRoute(t, store)
+	batch, err := store.agentEventBatch(route, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,15 +68,87 @@ func TestAgentEventIsRedactedEncryptedAndQueuedInOrder(t *testing.T) {
 		t.Fatalf("receipts=%v err=%v", receipts.Receipts, err)
 	}
 	status, err := r.Status(ctx)
-	if err != nil || status.Pending != 0 {
+	if err != nil || status.Pending != 0 || status.PendingAgentEvents != 2 || status.HeldAgentEvents != 0 {
 		t.Fatalf("status=%#v err=%v", status, err)
 	}
 
-	if err = store.deleteAgentEventsThrough(batch[0].id); err != nil {
+	if err = store.deleteAgentEventsThrough(route, batch[0].id); err != nil {
 		t.Fatal(err)
 	}
-	if count, _ := store.agentEventCount(); count != 1 {
+	if count, _, _ := store.agentEventCounts(); count != 1 {
 		t.Fatalf("count after delete = %d", count)
+	}
+}
+
+func TestAgentEventRequiresDestinationBeforeIntake(t *testing.T) {
+	store, err := OpenStore(filepath.Join(t.TempDir(), "queue.sqlite"), &testKeys{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	err = store.acceptAgentEvent(agentEvent("no-server", "synthetic").Event, time.Now(), AgentEventMaxRows)
+	if !errors.Is(err, ErrNotConfiguredSentinel) || !errors.Is(errorForWire(wireCode(err)), ErrNotConfiguredSentinel) {
+		t.Fatalf("unconfigured event returned %v", err)
+	}
+	if pending, held, err := store.agentEventCounts(); err != nil || pending+held != 0 {
+		t.Fatalf("pending=%d held=%d err=%v", pending, held, err)
+	}
+}
+
+func TestAgentEventRoutesHoldLegacyAndOtherCredentials(t *testing.T) {
+	r, store := testDeferredRuntime(t, filepath.Join(t.TempDir(), "queue.sqlite"), &testKeys{}, &testAdapter{identity: testIdentity()})
+	ctx := context.Background()
+	legacy, err := encrypt(store.aead, agentEventAAD, agentEvent("old", "unbound").Event)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.Exec("INSERT INTO agent_events(created_ns,envelope) VALUES(?,?)", time.Now().UnixNano(), legacy); err != nil {
+		t.Fatal(err)
+	}
+	first, err := r.GetConfiguration(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherKey, otherServer := first, first
+	otherKey.CredentialFingerprint = "SHA256:other"
+	otherServer.ServerURL = "https://second.invalid"
+	for i, config := range []ServiceConfiguration{first, otherKey, otherServer} {
+		if err := r.SetConfiguration(ctx, config); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.AgentEvent(ctx, agentEvent(fmt.Sprint(i), "synthetic")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var sent []string
+	r.adapter = &agentEventTestAdapter{testAdapter: &testAdapter{}, deliver: func(_ context.Context, _ Binding, events []json.RawMessage) error {
+		for _, event := range events {
+			var body struct {
+				ID string `json:"eventId"`
+			}
+			if err := json.Unmarshal(event, &body); err != nil {
+				return err
+			}
+			sent = append(sent, body.ID)
+		}
+		return nil
+	}}
+	for i, config := range []ServiceConfiguration{otherServer, otherKey, first} {
+		config.SSHAgentSocket = "/tmp/replaced.sock"
+		if err := r.SetConfiguration(ctx, config); err != nil {
+			t.Fatal(err)
+		}
+		status, err := r.Status(ctx)
+		if err != nil || status.PendingAgentEvents != 1 || status.HeldAgentEvents != 3-i {
+			t.Fatalf("status=%#v err=%v", status, err)
+		}
+		r.deliverAgentEvents(ctx)
+	}
+	if strings.Join(sent, ",") != "2,1,0" {
+		t.Fatalf("sent %v", sent)
+	}
+	if pending, held, err := store.agentEventCounts(); err != nil || pending != 0 || held != 1 {
+		t.Fatalf("pending=%d held=%d err=%v", pending, held, err)
 	}
 }
 
@@ -80,7 +162,7 @@ func TestAgentEventRejectsMalformedInput(t *testing.T) {
 			t.Errorf("event %.20q: err=%v", event, err)
 		}
 	}
-	if count, _ := store.agentEventCount(); count != 0 {
+	if count, _, _ := store.agentEventCounts(); count != 0 {
 		t.Fatalf("malformed events were stored: %d", count)
 	}
 }
@@ -95,7 +177,7 @@ func TestAgentEventBacklogIsBoundedByRowsAndAge(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	batch, err := store.agentEventBatch(100)
+	batch, err := store.agentEventBatch(testEventRoute(t, store), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +191,7 @@ func TestAgentEventBacklogIsBoundedByRowsAndAge(t *testing.T) {
 	if err = store.pruneAgentEvents(now); err != nil {
 		t.Fatal(err)
 	}
-	batch, err = store.agentEventBatch(100)
+	batch, err = store.agentEventBatch(testEventRoute(t, store), 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +246,7 @@ func TestAgentEventsLeaveTheQueueSchemaCompatible(t *testing.T) {
 		t.Fatalf("store with agent events did not reopen: %v", err)
 	}
 	defer reopened.Close()
-	batch, err := reopened.agentEventBatch(10)
+	batch, err := reopened.agentEventBatch(testEventRoute(t, reopened), 10)
 	if err != nil || len(batch) != 1 || !strings.Contains(string(batch[0].event), "kept across restart") {
 		t.Fatalf("batch=%v err=%v", batch, err)
 	}
@@ -215,8 +297,14 @@ func TestAgentEventOverPrivateIPC(t *testing.T) {
 	if _, err = client.AgentEvent(context.Background(), AgentEventRequest{Event: json.RawMessage(`[]`)}); !errors.Is(err, ErrConflictSentinel) {
 		t.Fatalf("malformed event over IPC: %v", err)
 	}
-	if count, _ := store.agentEventCount(); count != 1 {
+	if count, _, _ := store.agentEventCounts(); count != 1 {
 		t.Fatalf("stored %d events", count)
+	}
+	if status, err := client.StatusWithEvents(ctx); err != nil || status.PendingAgentEvents != 1 {
+		t.Fatalf("event status=%#v err=%v", status, err)
+	}
+	if status, err := client.Status(ctx); err != nil || status.PendingAgentEvents != 0 {
+		t.Fatalf("legacy status=%#v err=%v", status, err)
 	}
 	cancel()
 	<-done
@@ -254,7 +342,7 @@ func waitForAgentEventCount(t *testing.T, store *Store, want int) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for {
-		count, err := store.agentEventCount()
+		count, _, err := store.agentEventCounts()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -299,7 +387,7 @@ func TestAgentEventsAreDeliveredInBatchesAndThenDropped(t *testing.T) {
 	}
 	// Paused delivery holds agent events as it holds captures.
 	time.Sleep(60 * time.Millisecond)
-	if count, _ := store.agentEventCount(); count != total || len(calls) != 0 {
+	if count, _, _ := store.agentEventCounts(); count != total || len(calls) != 0 {
 		t.Fatalf("paused service delivered events: count=%d calls=%d", count, len(calls))
 	}
 	if err := r.ResumeDelivery(context.Background()); err != nil {

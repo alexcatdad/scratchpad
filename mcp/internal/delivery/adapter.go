@@ -203,6 +203,11 @@ func (a *Adapter) Deliver(ctx context.Context, item localcapture.DeliveryItem) (
 func classify(err error) error {
 	failure := &localcapture.DeliveryFailure{Code: localcapture.DeliveryConnectivity, Retryable: true}
 	failure.Kind, failure.Message = failureCause(err)
+	var signing *scratchpad.LocalSigningError
+	if errors.As(err, &signing) {
+		failure.Code = localcapture.DeliveryAuthentication
+		return failure
+	}
 	var api *scratchpad.APIError
 	if !errors.As(err, &api) {
 		return failure
@@ -240,7 +245,7 @@ func failureCause(err error) (localcapture.FailureKind, string) {
 	var api *scratchpad.APIError
 	switch {
 	case errors.As(err, &signing):
-		return localcapture.FailureSigning, "local SSH key or agent could not sign; unlock the agent or key"
+		return localcapture.FailureSigning, "local SSH key or agent could not sign; check the selected key and agent socket"
 	case errors.As(err, &dns):
 		return localcapture.FailureDNS, "server name lookup failed"
 	case errors.As(err, &certVerify), errors.As(err, &unknownAuthority), errors.As(err, &hostname),

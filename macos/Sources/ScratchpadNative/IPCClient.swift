@@ -4,7 +4,15 @@ import Foundation
 public struct ServiceError: Error, LocalizedError, Decodable, Sendable {
     public let code: String
     public let message: String
-    public var errorDescription: String? { message }
+    public var errorDescription: String? {
+        switch code {
+        case "authentication":
+            "Sign-in failed. Check that the selected key is loaded in the active SSH agent and enrolled on the server."
+        case "credential_changed":
+            "The saved key no longer matches. Choose Find Keys to reconnect with the enrolled key."
+        default: message
+        }
+    }
 }
 
 private struct RequestEnvelope<Body: Encodable>: Encodable {
@@ -38,6 +46,12 @@ public struct ServiceStatus: Decodable, Sendable {
     public var serviceBuild: String? = nil
     public var serverVersion: String? = nil
     public var serverCommit: String? = nil
+    public var configured: Bool? = nil
+    public var pendingAgentEvents: Int? = nil
+    public var heldAgentEvents: Int? = nil
+    public var pendingWork: Int? = nil
+    public var heldWork: Int? = nil
+    public var rejectedWork: Int? = nil
 }
 public struct ConnectionObservation: Decodable, Sendable {
     public let state: String
@@ -245,6 +259,14 @@ public struct ServiceClient: Sendable {
         _ = try call(
             "set_configuration", body: ConfigurationBody(configuration: configuration),
             as: ConfigurationAcknowledgement.self)
+    }
+
+    public func status() throws -> ServiceStatus {
+        do {
+            return try call("status_with_events", body: EmptyBody())
+        } catch let error as ServiceError where error.code == "UNKNOWN_OPERATION" {
+            return try call("status", body: EmptyBody())
+        }
     }
 
     public func call<Body: Encodable & Sendable, Result: Decodable & Sendable>(

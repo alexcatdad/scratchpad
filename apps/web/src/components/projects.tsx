@@ -219,6 +219,7 @@ function ProjectCard({
                     recordTypes: form.getAll("mirrorTypes"),
                   },
                   crossProjectAnalysis: form.get("crossProject") === "on",
+                  agentEvents: form.get("agentEvents") === "on",
                   aiProcessing: form.get("aiProcessing") === "on",
                   enabledRecordTypes: form.getAll("enabledTypes"),
                 });
@@ -267,6 +268,18 @@ function ProjectCard({
               <p className="quiet">
                 Enabling this sends this project's records to your configured AI
                 provider. Cross-project analysis requires both permissions.
+              </p>
+              <label className="checkbox">
+                <input
+                  type="checkbox"
+                  name="agentEvents"
+                  defaultChecked={project.settings.agentEvents}
+                />
+                Collect agent activity for this project
+              </label>
+              <p className="quiet">
+                Installed hooks can send prompts, failure details and session
+                events to your server. Default retention is 30 days.
               </p>
               <fieldset>
                 <legend>Enabled capture types</legend>

@@ -114,7 +114,7 @@ struct OverviewPage: View {
                         Text(row.title)
                     }
                 }
-                if let server = model.configuration.serverURL.nilIfEmpty {
+                if let server = model.savedConfiguration.serverURL.nilIfEmpty {
                     LabeledContent("Server address", value: server)
                 }
             }
@@ -185,9 +185,13 @@ struct CapturesPage: View {
                 .padding(.top, 10)
                 if filtered.isEmpty {
                     EmptyStateView(
-                        title: filter == .all ? "No captures yet" : "Nothing here", symbol: "tray",
-                        detail: filter == .all
-                            ? "Captures from your AI tools appear here." : "No captures match this filter.")
+                        title: model.hasMoreReceipts
+                            ? "No matches loaded" : (filter == .all ? "No captures yet" : "Nothing here"),
+                        symbol: "tray",
+                        detail: model.hasMoreReceipts
+                            ? "Load more to check older captures."
+                            : filter == .all
+                                ? "Captures from your AI tools appear here." : "No captures match this filter.")
                 } else {
                     List(filtered, selection: $selection) { receipt in
                         VStack(alignment: .leading, spacing: 3) {
@@ -204,16 +208,16 @@ struct CapturesPage: View {
                         .tag(receipt.receiptId)
                         .accessibilityElement(children: .combine)
                         .contextMenu {
-                            if receipt.state != "delivered" {
+                            if receipt.state != "delivered" && receipt.state != "discarded" {
                                 Button("Discard…", role: .destructive) { discardTarget = receipt }
                             }
                         }
                     }
-                    if model.hasMoreReceipts {
-                        Button(model.loadingMoreReceipts ? "Loading…" : "Load More") { model.loadMoreReceipts() }
-                            .disabled(model.loadingMoreReceipts)
-                            .padding(.bottom, 8)
-                    }
+                }
+                if model.hasMoreReceipts {
+                    Button(model.loadingMoreReceipts ? "Loading…" : "Load More") { model.loadMoreReceipts() }
+                        .disabled(model.loadingMoreReceipts)
+                        .padding(.bottom, 8)
                 }
             }
             .frame(width: 340)
@@ -245,7 +249,9 @@ struct CapturesPage: View {
             }
             Button("Cancel", role: .cancel) { discardTarget = nil }
         } message: {
-            Text("It has not reached the server. Discarding removes it from this Mac permanently.")
+            Text(
+                "Discarding removes the local content permanently. It cannot remove a copy already received by the server."
+            )
         }
     }
 
@@ -340,6 +346,7 @@ private struct CaptureDetail: View {
     private var explanation: String {
         switch receipt.state {
         case "delivered": "The server has this capture."
+        case "discarded": "The content was removed from this Mac."
         case "pending": "Saved on this Mac. It syncs automatically when the server is reachable."
         case "needs_selection": "Scratchpad could not tell which project this came from. Choose one and it syncs."
         case "blocked": "Syncing is blocked: \(code). It retries once the cause is fixed."

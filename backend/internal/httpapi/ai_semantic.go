@@ -79,7 +79,11 @@ func (a *AI) SemanticSearch() http.HandlerFunc {
 			a.auth.fail(w, err)
 			return
 		}
-		var eligible []map[string]any
+		type indexed struct {
+			recordID string
+			vector   []float64
+		}
+		var eligible []indexed
 		sources := map[string]map[string]any{}
 		err = a.auth.Store.Write(ctx, func(conn *sql.Conn) error {
 			if err := a.providerCurrent(ctx, conn, r, snapshot); err != nil {
@@ -119,17 +123,19 @@ func (a *AI) SemanticSearch() http.HandlerFunc {
 			if err != nil {
 				return err
 			}
+			covered := map[string]bool{}
 			for _, item := range embeddings {
-				record := sources[stringValue(item, "recordId")]
-				if record == nil {
+				id := stringValue(item, "recordId")
+				if sources[id] == nil || covered[id] {
 					continue
 				}
-				matches, err := embeddingSourceMatches(record, item)
+				vector, err := embeddingCurrent(sources[id], item, snapshot.config, signature)
 				if err != nil {
 					return err
 				}
-				if item["fingerprint"] == signature && item["model"] == snapshot.config.EmbeddingModel && item["dimensions"] == float64(snapshot.config.EmbeddingDimensions) && matches {
-					eligible = append(eligible, item)
+				if vector != nil {
+					covered[id] = true
+					eligible = append(eligible, indexed{id, vector})
 				}
 			}
 			return nil
@@ -162,15 +168,16 @@ func (a *AI) SemanticSearch() http.HandlerFunc {
 		}
 		results := []map[string]any{}
 		for _, item := range eligible {
-			raw, _ := json.Marshal(item["vector"])
-			var vector []float64
-			if json.Unmarshal(raw, &vector) != nil || len(vector) != snapshot.config.EmbeddingDimensions {
-				continue
-			}
-			score := aiCosine(vectors[0], vector)
+			score := aiCosine(vectors[0], item.vector)
 			if !math.IsNaN(score) && !math.IsInf(score, 0) && score >= snapshot.config.SimilarityThreshold {
-				results = append(results, map[string]any{"record": sources[stringValue(item, "recordId")], "score": score})
+				results = append(results, map[string]any{"record": sources[item.recordID], "score": score})
 			}
+		}
+		// Sources without a current embedding cannot match. Say so, so an
+		// absent result is not read as absent evidence.
+		coverage := "complete"
+		if len(eligible) < len(sources) {
+			coverage = "incomplete"
 		}
 		sort.SliceStable(results, func(i, j int) bool { return results[i]["score"].(float64) > results[j]["score"].(float64) })
 		if len(results) > limit {
@@ -212,6 +219,6 @@ func (a *AI) SemanticSearch() http.HandlerFunc {
 			a.auth.fail(w, err)
 			return
 		}
-		JSON(w, 200, map[string]any{"results": results, "model": snapshot.config.EmbeddingModel})
+		JSON(w, 200, map[string]any{"results": results, "model": snapshot.config.EmbeddingModel, "indexCoverage": coverage})
 	}
 }

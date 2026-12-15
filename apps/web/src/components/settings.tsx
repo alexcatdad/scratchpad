@@ -47,7 +47,10 @@ export function Settings({
       imported: number;
       skipped: number;
       warnings: { record?: number; code: string }[];
-    }>("/import", post(data));
+    }>(
+      "/import",
+      typeof data === "string" ? { method: "POST", body: data } : post(data),
+    );
     setNotice(`Imported ${result.imported} items; skipped ${result.skipped}.`);
     setImportWarnings(result.warnings);
     onImported();
@@ -98,10 +101,15 @@ export function Settings({
     await refresh();
   }
   async function exportData() {
-    const data = await api<unknown>("/export", post({}));
-    const url = URL.createObjectURL(
-      new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
-    );
+    const response = await fetch("/api/v1/export", {
+      ...post({}),
+      headers: { "Content-Type": "application/json" },
+    });
+    if (!response.ok)
+      throw new Error(
+        "Export failed. Check your connection and sign in again.",
+      );
+    const url = URL.createObjectURL(await response.blob());
     const a = document.createElement("a");
     a.href = url;
     a.download = "scratchpad-export.json";
@@ -286,7 +294,7 @@ export function Settings({
               const file = e.target.files?.[0];
               if (file)
                 void perform(async () => {
-                  const data = JSON.parse(await file.text());
+                  const data = await file.text();
                   await importData(data);
                 });
             }}

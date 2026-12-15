@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -22,7 +23,7 @@ import (
 const (
 	hookInputLimit       = 1 << 20
 	hookGitBudget        = 400 * time.Millisecond
-	hookSendBudget       = 300 * time.Millisecond
+	hookSendBudget       = 2 * time.Second
 	instructionFileLimit = 32
 	instructionFileBytes = 1 << 20
 )
@@ -34,6 +35,7 @@ type hookClient interface {
 // hookDeps are the hook command's effects, replaced in tests.
 type hookDeps struct {
 	client   hookClient
+	start    func(context.Context) error
 	now      func() time.Time
 	newID    func() (string, error)
 	discover func(ctx context.Context, dir string) (gitContext json.RawMessage, root string)
@@ -42,9 +44,12 @@ type hookDeps struct {
 
 func defaultHookDeps() hookDeps {
 	client := localcapture.NewClient(os.Getenv("SCRATCHPAD_SERVICE_SOCKET"))
-	client.Timeout = hookSendBudget
 	home, _ := os.UserHomeDir()
-	return hookDeps{client: client, now: time.Now, newID: randomEventID, discover: discoverGit, home: home}
+	return hookDeps{
+		client: client,
+		start:  func(ctx context.Context) error { return requireService(ctx, client) },
+		now:    time.Now, newID: randomEventID, discover: discoverGit, home: home,
+	}
 }
 
 func randomEventID() (string, error) {
@@ -69,33 +74,30 @@ func discoverGit(ctx context.Context, dir string) (json.RawMessage, string) {
 	return encoded, git.RootPathHint
 }
 
-// runHook records one agent hook event. It is called by the agent's harness on
-// every configured event, so it never blocks, never prints to stdout (some
-// events add stdout to the model's context) and always exits 0: a failure to
-// record must not disturb the agent. Problems go to stderr, which the harness
-// keeps in its debug log.
+// Keep stdout empty. Exit 1 for failed intake, reserving success for
+// intentionally filtered events and events acknowledged by the local queue.
 func runHook(ctx context.Context, args []string, stdin io.Reader, stderr io.Writer, deps hookDeps) int {
 	agent, ok := hookAgent(args)
 	if !ok {
 		fmt.Fprintln(stderr, "scratchpad hook: expected --agent claude-code or --agent codex")
-		return 0
+		return 1
 	}
 	raw, err := io.ReadAll(io.LimitReader(stdin, hookInputLimit+1))
 	if err != nil || len(raw) > hookInputLimit {
 		fmt.Fprintln(stderr, "scratchpad hook: input unreadable or larger than 1 MiB; event not recorded")
-		return 0
+		return 1
 	}
 	event, keep, err := agentevents.Normalize(agent, raw)
 	if err != nil {
 		fmt.Fprintf(stderr, "scratchpad hook: %v\n", err)
-		return 0
+		return 1
 	}
 	if !keep {
 		return 0
 	}
 	if event.EventID, err = deps.newID(); err != nil {
 		fmt.Fprintln(stderr, "scratchpad hook: could not create an event identifier")
-		return 0
+		return 1
 	}
 	event.OccurredAt = deps.now().UTC().Format(time.RFC3339Nano)
 	root := ""
@@ -108,12 +110,26 @@ func runHook(ctx context.Context, args []string, stdin io.Reader, stderr io.Writ
 	encoded, err := json.Marshal(event)
 	if err != nil {
 		fmt.Fprintln(stderr, "scratchpad hook: could not encode the event")
-		return 0
+		return 1
 	}
+	// Leave room for Git discovery and intake inside the three-second
+	// synchronous hook budget. A lost acknowledgement is never replayed.
 	send, cancel := context.WithTimeout(ctx, hookSendBudget)
 	defer cancel()
-	if _, err = deps.client.AgentEvent(send, localcapture.AgentEventRequest{Event: encoded}); err != nil {
-		fmt.Fprintf(stderr, "scratchpad hook: event not recorded: %v\n", err)
+	req := localcapture.AgentEventRequest{Event: encoded}
+	result, err := deps.client.AgentEvent(send, req)
+	if errors.Is(err, localcapture.ErrServiceStoppedSentinel) && deps.start != nil {
+		if err = deps.start(send); err == nil {
+			result, err = deps.client.AgentEvent(send, req)
+		}
+	}
+	if err != nil {
+		fmt.Fprintf(stderr, "scratchpad hook: event recording unconfirmed: %v\n", err)
+		return 1
+	}
+	if !result.Accepted {
+		fmt.Fprintln(stderr, "scratchpad hook: event not recorded by the local queue")
+		return 1
 	}
 	return 0
 }

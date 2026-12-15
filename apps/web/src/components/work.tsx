@@ -1,0 +1,681 @@
+import { useEffect, useRef, useState } from "react";
+import { api, type Project, post } from "../lib/api";
+
+import { encodedId } from "../lib/opaque-id";
+
+const states = {
+  todo: "To do",
+  active: "In progress",
+  blocked: "Blocked",
+  done: "Done",
+};
+const fields = {
+  title: "Task",
+  owner: "Assigned to",
+  branch: "Branch",
+  progress: "Progress",
+  blocker: "Blocker",
+  nextAction: "Next step",
+  verification: "Verification",
+};
+type Task = Record<keyof typeof fields, string> & {
+  id: string;
+  projectId: string;
+  version: number;
+  truncatedFields?: string[];
+  status: keyof typeof states;
+  agent: string;
+  sessionId: string;
+  updatedAt: string;
+  actor: { kind: string };
+};
+type Activity = {
+  enabled: boolean;
+  events: {
+    id: string;
+    agent: string;
+    sessionId: string;
+    kind: string;
+    occurredAt: string;
+    tool?: string;
+  }[];
+  warnings: { tool: string; message: string; eventIds: string[] }[];
+};
+type Page = { items: Task[]; nextCursor?: string };
+
+const editable = { status: "Status", ...fields };
+type Field = keyof typeof editable;
+function EditTask({
+  projects,
+  projectId,
+  task: original,
+  onClose,
+}: {
+  projects: Project[];
+  projectId: string;
+  task?: Task;
+  onClose: (saved?: Task) => void;
+}) {
+  const [task, setTask] = useState(original);
+  const [draft, setDraft] = useState<Partial<Record<Field, string>>>(
+    original ?? {},
+  );
+  const [conflicts, setConflicts] = useState<Field[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const request = useRef({ data: "", id: "" });
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = dialog.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
+  useEffect(() => {
+    if (task !== original)
+      dialog.current
+        ?.querySelector(".work-conflicts")
+        ?.scrollIntoView({ block: "center" });
+  }, [task, original]);
+  async function save(form: HTMLFormElement) {
+    if (busy || conflicts.length) return;
+    setError("");
+    const body = {
+      ...Object.fromEntries(new FormData(form)),
+      ...(task
+        ? {
+            id: task.id,
+            projectId: task.projectId,
+            expectedVersion: task.version,
+          }
+        : {}),
+    };
+    const data = JSON.stringify(body);
+    if (request.current.data !== data)
+      request.current = { data, id: crypto.randomUUID() };
+    setBusy(true);
+    try {
+      onClose(
+        await api<Task>(
+          "/work",
+          post({ ...body, requestId: request.current.id }),
+        ),
+      );
+    } catch (e) {
+      if (e instanceof Error && "status" in e && e.status === 409) {
+        // A definitive rejection allows a new request ID on the next explicit save.
+        request.current = { data: "", id: "" };
+        if (!task) {
+          setError(e.message);
+          return;
+        }
+        try {
+          const query = new URLSearchParams({
+            projectId: task.projectId,
+            id: task.id,
+          });
+          const [latest] = (await api<Page>(`/work?${query}`)).items;
+          if (!latest || latest.version <= task.version) {
+            setError(e.message);
+            return;
+          }
+          const overlaps: Field[] = [];
+          const merged = { ...draft };
+          for (const key of Object.keys(editable) as Field[]) {
+            const mine = draft[key] ?? "";
+            const value = latest[key] ?? "";
+            if (mine === value) continue;
+            const before = task[key] ?? "";
+            if (mine === before) merged[key] = value;
+            else if (before !== value) overlaps.push(key);
+          }
+          setDraft(merged);
+          setTask(latest);
+          setConflicts(overlaps);
+        } catch {
+          setError(
+            "Could not load the latest version. Your draft is still here. Try saving again.",
+          );
+        }
+      } else setError(e instanceof Error ? e.message : "Could not save work.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <dialog
+      className="modal"
+      aria-labelledby="edit-task"
+      ref={dialog}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) onClose();
+      }}
+    >
+      <h2 id="edit-task">{task ? "Update task" : "New task"}</h2>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save(e.currentTarget);
+        }}
+      >
+        <fieldset className="work-fields" disabled={busy}>
+          {!task && (
+            <label>
+              Project
+              <select required name="projectId" defaultValue={projectId}>
+                <option value="">Select a project</option>
+                {projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            Status
+            <select
+              name="status"
+              value={draft.status ?? "todo"}
+              onChange={(e) => setDraft({ ...draft, status: e.target.value })}
+            >
+              {Object.entries(states).map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {Object.entries(fields).map(([name, label]) => {
+            const value = draft[name as keyof typeof fields] ?? "";
+            return (
+              <label key={name} htmlFor={`task-${name}`}>
+                {label}
+                {["title", "owner", "branch"].includes(name) ? (
+                  <input
+                    required={name === "title"}
+                    id={`task-${name}`}
+                    name={name}
+                    value={value}
+                    onChange={(e) =>
+                      setDraft({ ...draft, [name]: e.target.value })
+                    }
+                  />
+                ) : (
+                  <textarea
+                    rows={2}
+                    id={`task-${name}`}
+                    name={name}
+                    value={value}
+                    onChange={(e) =>
+                      setDraft({ ...draft, [name]: e.target.value })
+                    }
+                  />
+                )}
+              </label>
+            );
+          })}
+          {task && task !== original && (
+            <section className="work-conflicts" role="alert">
+              <strong>Another edit was saved (v{task.version})</strong>
+              <p>
+                We kept your draft and updated untouched fields.{" "}
+                {conflicts.length
+                  ? "Resolve each difference before saving."
+                  : "Review the combined changes before saving."}
+              </p>
+              {conflicts.map((key) => (
+                <div key={key}>
+                  <b>{editable[key]}</b>
+                  <p>
+                    Latest ·{" "}
+                    {key === "status"
+                      ? states[task.status]
+                      : task[key] || "(empty)"}
+                  </p>
+                  <p>
+                    Draft ·{" "}
+                    {key === "status"
+                      ? states[draft.status as Task["status"]]
+                      : draft[key] || "(empty)"}
+                  </p>
+                  <div className="work-tools">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraft({ ...draft, [key]: task[key] ?? "" });
+                        setConflicts(conflicts.filter((k) => k !== key));
+                      }}
+                    >
+                      Use latest
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConflicts(conflicts.filter((k) => k !== key))
+                      }
+                    >
+                      Keep draft
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </section>
+          )}
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <div className="action-row">
+            <button type="button" onClick={() => onClose()}>
+              Cancel
+            </button>
+            <button
+              className="primary"
+              type="submit"
+              disabled={conflicts.length > 0}
+            >
+              {busy ? "Saving…" : "Save task"}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    </dialog>
+  );
+}
+
+export function Work({
+  projects,
+  projectId,
+  onProject,
+  onMemory,
+}: {
+  projects: Project[];
+  projectId: string;
+  onProject: (id: string) => void;
+  onMemory: (id: string) => void;
+}) {
+  const [savedTask, setSavedTask] = useState<Task>();
+  const [filter, setFilter] = useState("open");
+  const [activity, setActivity] = useState<Activity>();
+  const [activityError, setActivityError] = useState(false);
+  const [page, setPage] = useState<Page>();
+  const [edit, setEdit] = useState<Task | "new">();
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const [cursors, setCursors] = useState<string[]>([]);
+  const cursor = cursors.at(-1);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh explicitly invalidates this page after a save or manual reload.
+  useEffect(() => {
+    let current = true;
+    const params = new URLSearchParams({ limit: "30" });
+    if (projectId) params.set("projectId", projectId);
+    if (filter === "history") params.set("history", "true");
+    else params.set("status", filter);
+    if (cursor) params.set("cursor", cursor);
+    let timer: number;
+    async function load() {
+      if (projectId)
+        void api<Activity>(
+          `/activity?projectId=${encodeURIComponent(projectId)}`,
+        )
+          .then((a) => {
+            if (current) {
+              setActivity(a);
+              setActivityError(false);
+            }
+          })
+          .catch(() => {
+            if (current) {
+              setActivity(undefined);
+              setActivityError(true);
+            }
+          });
+      try {
+        const data = await api<Page>(`/work?${params}`);
+        if (current) {
+          setPage(data);
+          setError("");
+        }
+      } catch (e) {
+        if (current)
+          setError(e instanceof Error ? e.message : "Could not load work.");
+      } finally {
+        if (current && !cursor) timer = window.setTimeout(load, 30000);
+      }
+    }
+    setPage(undefined);
+    setError("");
+    void load();
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [projectId, filter, cursor, refresh]);
+  const next = page?.nextCursor;
+  return (
+    <section className="work">
+      <header className="page-heading">
+        <div>
+          <h1>Work</h1>
+          <p>Assignments, blockers and handoffs across sessions</p>
+        </div>
+        <button
+          type="button"
+          className="primary"
+          disabled={!projects.length}
+          onClick={() => {
+            setSavedTask(undefined);
+            setEdit("new");
+          }}
+        >
+          New task
+        </button>
+      </header>
+      <div className="work-tools">
+        <select
+          aria-label="Project"
+          value={projectId}
+          onChange={(e) => onProject(e.target.value)}
+        >
+          <option value="">All projects</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Show work"
+          value={filter}
+          onChange={(e) => {
+            setCursors([]);
+            setSavedTask(undefined);
+            setFilter(e.target.value);
+          }}
+        >
+          <option value="open">Open work</option>
+          {Object.entries(states).map(([v, label]) => (
+            <option key={v} value={v}>
+              {label}
+            </option>
+          ))}
+          <option value="history">Activity history</option>
+        </select>
+        <button type="button" onClick={() => setRefresh((n) => n + 1)}>
+          Refresh
+        </button>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+          {page ? " Showing previous results." : ""}
+        </p>
+      )}
+      {savedTask && (
+        <p role="status" className="notice">
+          Saved · {savedTask.title} · {states[savedTask.status]}
+        </p>
+      )}
+      {activityError && (
+        <p role="alert">
+          Agent activity unavailable. Work is shown separately.
+        </p>
+      )}
+      {activity?.enabled === false && (
+        <p className="quiet">
+          Agent activity is off. Enable it in Project settings.
+        </p>
+      )}
+      {activity?.enabled && (
+        <>
+          {activity.warnings.map((w) => (
+            <details key={w.tool} className="notice">
+              <summary>{w.message}</summary>
+              <small>Evidence · {w.eventIds.join(", ")}</small>
+            </details>
+          ))}
+          <details className="work-events">
+            <summary>Recent agent activity ({activity.events.length})</summary>
+            {activity.events.map((e) => (
+              <p key={e.id}>
+                <b>{e.agent}</b> · {e.kind.replaceAll("_", " ")} {e.tool} ·{" "}
+                {new Date(e.occurredAt).toLocaleString("en")}
+                <br />
+                <small>
+                  Session {e.sessionId} · {e.id}
+                </small>
+              </p>
+            ))}
+          </details>
+        </>
+      )}
+      {!page && !error && <p role="status">Loading work…</p>}
+      {page?.items.length === 0 && (
+        <div className="empty">
+          <h2>No matching work</h2>
+          <p>
+            {projects.length
+              ? "Create a task or choose another view."
+              : "Create a project to start tracking work."}
+          </p>
+        </div>
+      )}
+      {page?.items.map((t) => (
+        <article className="work-item" key={`${t.id}-${t.version}`}>
+          <div className="work-tools">
+            <strong data-status={t.status}>{states[t.status]}</strong>
+            <span>{t.owner || "Unassigned"}</span>
+            <small>{t.branch}</small>
+            {filter !== "history" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSavedTask(undefined);
+                  setEdit(t);
+                }}
+              >
+                Update
+              </button>
+            )}
+          </div>
+          <h2 className="work-title">{t.title}</h2>
+          {(["blocker", "nextAction", "progress", "verification"] as const).map(
+            (k) =>
+              t[k] && (
+                <p key={k}>
+                  <b>{fields[k]}</b> {t[k]}
+                </p>
+              ),
+          )}
+          <footer className="work-tools">
+            <button type="button" onClick={() => onMemory(t.projectId)}>
+              {projects.find((p) => p.id === t.projectId)?.name ?? "Project"}{" "}
+              memory
+            </button>
+            <small>
+              {t.agent || t.actor.kind} · v{t.version} ·{" "}
+              {new Date(t.updatedAt).toLocaleString("en")}
+            </small>
+          </footer>
+        </article>
+      ))}
+      <div className="work-tools">
+        {cursor && (
+          <button
+            type="button"
+            onClick={() => setCursors((c) => c.slice(0, -1))}
+          >
+            Previous
+          </button>
+        )}
+        {next && (
+          <button type="button" onClick={() => setCursors((c) => [...c, next])}>
+            Next
+          </button>
+        )}
+      </div>
+      {edit && (
+        <EditTask
+          projects={projects}
+          projectId={projectId}
+          task={edit === "new" ? undefined : edit}
+          onClose={(saved) => {
+            setEdit(undefined);
+            if (saved) {
+              setCursors([]);
+              setSavedTask(saved);
+              setRefresh((n) => n + 1);
+            }
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+type BriefRecord = {
+  id: string;
+  title: string;
+  type: string;
+  authority: string;
+  applicability: string;
+  preview: string;
+};
+type Guidance = {
+  records: BriefRecord[];
+  sections: { currentState?: string };
+  truncation: { recordsOmitted: number };
+};
+export function Overview({
+  projectId,
+  onWork,
+  onInspect,
+}: {
+  projectId?: string;
+  onWork: () => void;
+  onInspect: (id: string) => void;
+}) {
+  const [work, setWork] = useState<Page>();
+  const [guidance, setGuidance] = useState<Guidance>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    let current = true;
+    let loading = false;
+    const query = new URLSearchParams({
+      status: "open",
+      limit: "4",
+      compact: "true",
+    });
+    if (projectId) query.set("projectId", projectId);
+    async function load() {
+      if (loading) return;
+      loading = true;
+      try {
+        const open = await api<Page>(`/work?${query}`);
+        if (!current) return;
+        setWork(open);
+        if (projectId) {
+          const result = await api<Guidance>(
+            `/projects/${encodedId(projectId)}/context?version=2&maxChars=8192`,
+          );
+          if (!current) return;
+          setGuidance(result);
+        }
+        setError("");
+      } catch {
+        if (current)
+          setError(
+            "Overview unavailable. Open work or search memory for the latest information.",
+          );
+      } finally {
+        loading = false;
+      }
+    }
+    void load();
+    window.addEventListener("focus", load);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", load);
+    };
+  }, [projectId]);
+  const guidanceItems = guidance?.records
+    .filter(
+      (r) =>
+        r.applicability === "current" &&
+        ["decision", "adr", "business_decision", "constraint"].includes(r.type),
+    )
+    .slice(0, 3);
+  const state = guidance?.records.find(
+    (r) => r.id === guidance.sections.currentState,
+  );
+  if (error) return <p className="quiet">{error}</p>;
+  if (!work) return null;
+  return (
+    <section aria-label="Overview" className="overview">
+      <div>
+        <h2 className="overview-title">Open work</h2>
+        {work.items.map((t) => (
+          <button
+            type="button"
+            className="brief-row"
+            key={t.id}
+            onClick={onWork}
+          >
+            <small data-status={t.status}>
+              {states[t.status]} · {t.owner || "Unassigned"}
+            </small>
+            <strong>
+              {t.title}
+              {t.truncatedFields?.includes("title") ? "…" : ""}
+            </strong>
+            {(t.blocker || t.nextAction) && (
+              <span className="brief-preview">{t.blocker || t.nextAction}</span>
+            )}
+          </button>
+        ))}
+        {!work.items.length && <p>No open tasks.</p>}
+        <button type="button" className="text-button" onClick={onWork}>
+          {work.nextCursor ? "View all work" : "Manage work"}
+        </button>
+      </div>
+      {projectId && (
+        <div>
+          <h2 className="overview-title">Current guidance</h2>
+          {state && (
+            <button
+              type="button"
+              className="brief-row"
+              onClick={() => onInspect(state.id)}
+            >
+              <small>Latest project update · {state.authority}</small>
+              <strong>{state.title}</strong>
+              <span className="brief-preview">{state.preview}</span>
+            </button>
+          )}
+          {guidanceItems?.map((r) => (
+            <button
+              type="button"
+              key={r.id}
+              className="brief-row"
+              onClick={() => onInspect(r.id)}
+            >
+              <small>
+                {r.type === "constraint" ? "Constraint" : "Decision"} ·{" "}
+                {r.authority}
+              </small>
+              <strong>{r.title}</strong>
+            </button>
+          ))}
+          {!state && !guidanceItems?.length && (
+            <p>No current guidance in the latest brief.</p>
+          )}
+          {Boolean(guidance?.truncation.recordsOmitted) && (
+            <small>Showing a selection. Search the full history below.</small>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}

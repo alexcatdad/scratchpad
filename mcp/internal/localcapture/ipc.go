@@ -57,7 +57,7 @@ func (c *IPCClient) call(ctx context.Context, op Operation, body any, out any) e
 		if errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ENOENT) {
 			return ErrServiceStoppedSentinel
 		}
-		return ErrStorageFailedSentinel
+		return ipcTransportError(err)
 	}
 	defer conn.Close()
 	deadline := time.Now().Add(c.Timeout)
@@ -66,11 +66,11 @@ func (c *IPCClient) call(ctx context.Context, op Operation, body any, out any) e
 	}
 	_ = conn.SetDeadline(deadline)
 	if err = writeFrame(conn, payload); err != nil {
-		return ErrStorageFailedSentinel
+		return ipcTransportError(err)
 	}
 	reply, err := readFrame(conn)
 	if err != nil {
-		return ErrStorageFailedSentinel
+		return ipcTransportError(err)
 	}
 	var response Response
 	if decodeStrict(reply, &response) != nil || response.Version != ProtocolVersion || response.ID != id {
@@ -86,6 +86,19 @@ func (c *IPCClient) call(ctx context.Context, op Operation, body any, out any) e
 		return ErrConflictSentinel
 	}
 	return nil
+}
+
+func ipcTransportError(err error) error {
+	switch {
+	case errors.Is(err, os.ErrPermission):
+		return ErrUnauthorizedPeerSentinel
+	case os.IsTimeout(err):
+		return errors.New("local capture service timed out")
+	case errors.Is(err, context.Canceled):
+		return context.Canceled
+	default:
+		return errors.New("local capture service connection failed")
+	}
 }
 
 func (c *IPCClient) Capture(ctx context.Context, r CaptureRequest) (CaptureOutcome, error) {
@@ -120,6 +133,18 @@ func (c *IPCClient) Status(ctx context.Context) (ServiceStatus, error) {
 	err := c.call(ctx, OpStatus, struct{}{}, &out)
 	return out, err
 }
+
+// StatusWithEvents opts into additional fields. Legacy clients strictly decode
+// Status and legacy services report an unknown operation.
+func (c *IPCClient) StatusWithEvents(ctx context.Context) (ServiceStatus, error) {
+	var out ServiceStatus
+	err := c.call(ctx, OpStatusWithEvents, struct{}{}, &out)
+	if errors.Is(err, ErrUnknownOperationSentinel) {
+		return c.Status(ctx)
+	}
+	return out, err
+}
+
 func (c *IPCClient) PauseDelivery(ctx context.Context) error {
 	return c.call(ctx, OpPauseDelivery, struct{}{}, nil)
 }
@@ -448,11 +473,17 @@ func (s *IPCServer) dispatch(req Request) (any, error) {
 			return nil, ErrConflictSentinel
 		}
 		return s.Service.SelectProject(ctx, b)
-	case OpStatus:
+	case OpStatus, OpStatusWithEvents:
 		if emptyBody(req.Body) != nil {
 			return nil, ErrConflictSentinel
 		}
-		return s.Service.Status(ctx)
+		status, err := s.Service.Status(ctx)
+		if req.Op == OpStatus {
+			status.PendingAgentEvents, status.HeldAgentEvents = 0, 0
+			status.PendingWork, status.HeldWork, status.RejectedWork = 0, 0, 0
+			status.Configured = nil
+		}
+		return status, err
 	case OpPauseDelivery:
 		if emptyBody(req.Body) != nil {
 			return nil, ErrConflictSentinel
@@ -521,6 +552,8 @@ func wireCode(err error) ErrorCode {
 	switch {
 	case errors.Is(err, ErrServiceStoppedSentinel):
 		return ErrServiceStopped
+	case errors.Is(err, ErrNotConfiguredSentinel):
+		return ErrNotConfigured
 	case errors.Is(err, ErrServiceQuiescingSentinel):
 		return ErrServiceQuiescing
 	case errors.Is(err, ErrKeyUnlockRequiredSentinel):
@@ -561,6 +594,8 @@ func safeMessage(code ErrorCode) string {
 		return "Local service peer is not authorized."
 	case ErrServiceStopped:
 		return "Scratchpad service is stopped."
+	case ErrNotConfigured:
+		return ErrNotConfiguredSentinel.Error()
 	case ErrServiceQuiescing:
 		return "Scratchpad service is preparing to update."
 	case ErrKeyUnavailable:
@@ -597,10 +632,14 @@ func safeMessage(code ErrorCode) string {
 }
 func errorForWire(code ErrorCode) error {
 	switch code {
+	case ErrUnknownOperation:
+		return ErrUnknownOperationSentinel
 	case ErrUnauthorizedPeer:
 		return ErrUnauthorizedPeerSentinel
 	case ErrServiceStopped:
 		return ErrServiceStoppedSentinel
+	case ErrNotConfigured:
+		return ErrNotConfiguredSentinel
 	case ErrServiceQuiescing:
 		return ErrServiceQuiescingSentinel
 	case ErrKeyUnavailable:

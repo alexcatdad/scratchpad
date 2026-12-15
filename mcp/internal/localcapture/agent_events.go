@@ -40,7 +40,7 @@ type AgentEventAdapter interface {
 	DeliverAgentEvents(context.Context, Binding, []json.RawMessage) error
 }
 
-// agentEventDelivery is touched only by the worker goroutine.
+// agentEventDelivery is protected by workMu.
 type agentEventDelivery struct {
 	next     time.Time
 	failures int
@@ -104,19 +104,33 @@ type queuedAgentEvent struct {
 	event json.RawMessage
 }
 
+// Never expose a server or fingerprint in the plaintext index. Authenticate
+// the same route as associated data to prevent ciphertext being reassigned.
+func (s *Store) agentEventRoute(config ServiceConfiguration) string {
+	return s.digest(agentEventAAD + "\x00" + canonicalURL(config.ServerURL) + "\x00" + config.CredentialFingerprint)
+}
+
 func (s *Store) acceptAgentEvent(event []byte, now time.Time, maxRows int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	blob, err := encrypt(s.aead, agentEventAAD, event)
+	config, err := s.getConfiguration()
 	if err != nil {
 		return err
 	}
-	if _, err = s.db.Exec("INSERT INTO agent_events(created_ns,envelope) VALUES(?,?)", now.UnixNano(), blob); err != nil {
+	if !validServiceConfiguration(config) {
+		return ErrNotConfiguredSentinel
+	}
+	route := s.agentEventRoute(config)
+	blob, err := encrypt(s.aead, agentEventAAD+route, event)
+	if err != nil {
+		return err
+	}
+	if _, err = s.db.Exec("INSERT INTO routed_agent_events(route,created_ns,envelope) VALUES(?,?,?)", route, now.UnixNano(), blob); err != nil {
 		return ErrStorageFailedSentinel
 	}
 	// The row cap is enforced on every insert through the primary key, so a
 	// long outage cannot grow the queue without bound.
-	if _, err = s.db.Exec("DELETE FROM agent_events WHERE id <= (SELECT MAX(id) FROM agent_events) - ?", maxRows); err != nil {
+	if _, err = s.db.Exec("DELETE FROM routed_agent_events WHERE id <= (SELECT MAX(id) FROM routed_agent_events) - ?", maxRows); err != nil {
 		return ErrStorageFailedSentinel
 	}
 	return nil
@@ -128,14 +142,17 @@ func (s *Store) pruneAgentEvents(now time.Time) error {
 	if _, err := s.db.Exec("DELETE FROM agent_events WHERE created_ns < ?", now.Add(-AgentEventMaxAge).UnixNano()); err != nil {
 		return ErrStorageFailedSentinel
 	}
+	if _, err := s.db.Exec("DELETE FROM routed_agent_events WHERE created_ns < ?", now.Add(-AgentEventMaxAge).UnixNano()); err != nil {
+		return ErrStorageFailedSentinel
+	}
 	return nil
 }
 
 // agentEventBatch returns the oldest queued events in insertion order.
-func (s *Store) agentEventBatch(limit int) ([]queuedAgentEvent, error) {
+func (s *Store) agentEventBatch(route string, limit int) ([]queuedAgentEvent, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	rows, err := s.db.Query("SELECT id,envelope FROM agent_events ORDER BY id LIMIT ?", limit)
+	rows, err := s.db.Query("SELECT id,envelope FROM routed_agent_events WHERE route=? ORDER BY id LIMIT ?", route, limit)
 	if err != nil {
 		return nil, ErrStorageFailedSentinel
 	}
@@ -147,7 +164,7 @@ func (s *Store) agentEventBatch(limit int) ([]queuedAgentEvent, error) {
 		if rows.Scan(&id, &blob) != nil {
 			return nil, ErrStorageFailedSentinel
 		}
-		plain, decryptErr := decrypt(s.aead, agentEventAAD, blob)
+		plain, decryptErr := decrypt(s.aead, agentEventAAD+route, blob)
 		if decryptErr != nil {
 			return nil, ErrKeyUnavailableSentinel
 		}
@@ -159,23 +176,28 @@ func (s *Store) agentEventBatch(limit int) ([]queuedAgentEvent, error) {
 	return batch, nil
 }
 
-func (s *Store) deleteAgentEventsThrough(id int64) error {
+func (s *Store) deleteAgentEventsThrough(route string, id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if _, err := s.db.Exec("DELETE FROM agent_events WHERE id <= ?", id); err != nil {
+	if _, err := s.db.Exec("DELETE FROM routed_agent_events WHERE route=? AND id <= ?", route, id); err != nil {
 		return ErrStorageFailedSentinel
 	}
 	return nil
 }
 
-func (s *Store) agentEventCount() (int, error) {
+func (s *Store) agentEventCounts() (int, int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var count int
-	if err := s.db.QueryRow("SELECT COUNT(*) FROM agent_events").Scan(&count); err != nil {
-		return 0, ErrStorageFailedSentinel
+	config, err := s.getConfiguration()
+	if err != nil {
+		return 0, 0, err
 	}
-	return count, nil
+	var pending, total int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FILTER (WHERE route=?),
+		COUNT(*) + (SELECT COUNT(*) FROM agent_events) FROM routed_agent_events`, s.agentEventRoute(config)).Scan(&pending, &total); err != nil {
+		return 0, 0, ErrStorageFailedSentinel
+	}
+	return pending, total - pending, nil
 }
 
 // deliverAgentEvents sends one batch when one is due. Events are evidence, not
@@ -183,6 +205,10 @@ func (s *Store) agentEventCount() (int, error) {
 // proof per item, a failure only backs off, and nothing here changes the
 // receipt counts, the connection state or the last-delivery summary.
 func (r *Runtime) deliverAgentEvents(ctx context.Context) {
+	if !r.workMu.TryLock() {
+		return
+	}
+	defer r.workMu.Unlock()
 	now := time.Now()
 	if now.Before(r.agentEvents.next) {
 		return
@@ -192,17 +218,20 @@ func (r *Runtime) deliverAgentEvents(ctx context.Context) {
 		r.agentEvents.next = now.Add(time.Hour)
 		return
 	}
-	if !r.workMu.TryLock() {
-		return
-	}
-	defer r.workMu.Unlock()
 	r.mu.Lock()
 	blocked := r.stopped || r.quiescing || r.paused || !r.storageAvailable
 	r.mu.Unlock()
 	if blocked {
 		return
 	}
-	batch, err := r.store.agentEventBatch(agentEventBatchSize)
+	config, err := r.store.configuration()
+	if err != nil || validateConfiguration(config) != nil {
+		r.markStorageFailure(err)
+		r.agentEvents.next = now.Add(agentEventIdleDelay)
+		return
+	}
+	route := r.store.agentEventRoute(config)
+	batch, err := r.store.agentEventBatch(route, agentEventBatchSize)
 	if err != nil {
 		r.markStorageFailure(err)
 		return
@@ -222,13 +251,6 @@ func (r *Runtime) deliverAgentEvents(ctx context.Context) {
 		size += len(queued.event)
 		last = queued.id
 	}
-	r.configMu.RLock()
-	config, err := r.store.configuration()
-	r.configMu.RUnlock()
-	if err != nil || validateConfiguration(config) != nil {
-		r.agentEvents.next = now.Add(agentEventIdleDelay)
-		return
-	}
 	deliver, cancel := context.WithTimeout(ctx, agentEventDeliveryLimit)
 	defer cancel()
 	err = adapter.DeliverAgentEvents(deliver, Binding{ServerURL: config.ServerURL, CredentialFingerprint: config.CredentialFingerprint, PublicKeyPath: config.PublicKeyPath, SigningKeyPath: config.SigningKeyPath, SSHAgentSocket: config.SSHAgentSocket}, events)
@@ -243,7 +265,7 @@ func (r *Runtime) deliverAgentEvents(ctx context.Context) {
 	}
 	r.agentEvents.failures = 0
 	r.agentEvents.next = time.Time{}
-	if err = r.store.deleteAgentEventsThrough(last); err != nil {
+	if err = r.store.deleteAgentEventsThrough(route, last); err != nil {
 		r.markStorageFailure(err)
 	}
 }

@@ -263,6 +263,24 @@ func (s *signingReferenceService) Capture(context.Context, localcapture.CaptureR
 	return s.outcome, nil
 }
 
+func TestCaptureReportsTerminalReceiptsFromOlderCollectors(t *testing.T) {
+	dir := t.TempDir()
+	c, err := NewClient(Config{URL: "https://scratchpad.invalid", WorkingDirectory: dir, PublicKeyPath: filepath.Join(dir, "fixture.pub")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, state := range []localcapture.ReceiptState{localcapture.ReceiptRejected, localcapture.ReceiptDiscarded} {
+		c.CaptureService = &signingReferenceService{
+			configuration: localcapture.ServiceConfiguration{ServerURL: c.Config.URL, CredentialFingerprint: "SHA256:synthetic", PublicKeyPath: c.Config.PublicKeyPath, SigningKeyPath: c.Config.SigningKeyPath},
+			outcome:       localcapture.CaptureOutcome{Outcome: localcapture.OutcomeSavedPending, Receipt: localcapture.Receipt{State: state, ReceiptID: "synthetic-receipt"}},
+		}
+		_, _, err = c.capture(context.Background(), "finding", Common{Scope: Scope{ProjectID: "proj_synthetic"}, RequestID: "synthetic-request", Title: "Synthetic", Authority: "observed", Confidence: "high"}, FindingPayload{Finding: "synthetic"})
+		if err == nil || !strings.Contains(err.Error(), string(state)) || !strings.Contains(err.Error(), "synthetic-receipt") {
+			t.Fatalf("terminal capture: %v", err)
+		}
+	}
+}
+
 func TestCaptureSigningKeyFallback(t *testing.T) {
 	for _, tc := range []struct {
 		name, signing, servicePublic, serviceSigning string

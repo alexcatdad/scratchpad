@@ -10,6 +10,39 @@ This runbook covers documenting and verifying local agent connections (Claude Co
 - Verify the specific installed client UI before describing its labels as observed behavior.
 - Public examples use `memory.example.com` and generic absolute paths. Keep private instance hostnames, account identifiers, credentials, and personal project history out of screenshots and public pages.
 
+## Work handoff acceptance
+
+Use an isolated checkout and disposable server. Confirm the project shown by
+`scratchpad brief`. Create a task with `scratchpad save-work` and a unique
+request ID, then inspect `scratchpad list-work -f status=open` in a second
+session. Update the same ID with its current expected version and a new
+request ID. Check both versions with `scratchpad list-work -F history=true`.
+A stale edit must conflict. When offline, pass the explicit project ID and
+verify the local receipt after reconnection before treating progress as shared.
+
+Inspect undelivered edits with
+`scratchpad list-work -f projectId=PROJECT_ID -F outbox=true`. Pending edits
+retry automatically. For a rejected authentication attempt, restore the original
+credential and submit the same workDraft with the original request ID. For a
+version conflict, read the current revision, reconcile the draft and submit a
+new request ID with the current expected version. The original conflict remains
+visible until expiry.
+
+Hooks share a two-second deadline for activation and delivery. A deliberate stop
+requires an explicit restart. If intake is unconfirmed, the command exits with
+status 1. Check activity before replaying an event with an uncertain receipt.
+
+The automated SQLite exercise uses disposable credentials and ports.
+
+```sh
+go -C backend test -race -count=1 -run TestAgentHookEventReachesTheServerThroughTheLocalService/sqlite .
+```
+
+Before upgrading, validate a database snapshot and retain the prior binary
+and installation key. Rollback uses that snapshot with the prior runtime.
+Never open schema 5 with an older runtime. Resolve pending local work first.
+Do not rely on a knowledge export to restore task history.
+
 ## Read-only preparation
 
 ```sh
