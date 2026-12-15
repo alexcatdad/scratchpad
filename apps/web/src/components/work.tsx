@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
-import { api, type Project, post } from "../lib/api";
+import { useEffect, useState } from "react";
+import { api, type Project } from "../lib/api";
 import { encodedId } from "../lib/opaque-id";
-import { Dialog } from "./dialog";
 
 const states = {
   todo: "To do",
@@ -46,264 +45,18 @@ type Activity = {
 };
 type Page = { items: Task[]; nextCursor?: string };
 
-const editable = { status: "Status", ...fields };
-type Field = keyof typeof editable;
-function EditTask({
-  projects,
-  projectId,
-  task: original,
-  onClose,
-}: {
-  projects: Project[];
-  projectId: string;
-  task?: Task;
-  onClose: (saved?: Task) => void;
-}) {
-  const [task, setTask] = useState(original);
-  const [draft, setDraft] = useState<Partial<Record<Field, string>>>(
-    original ?? {},
-  );
-  const [conflicts, setConflicts] = useState<Field[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const request = useRef({ data: "", id: "" });
-  const dialog = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (task !== original)
-      dialog.current
-        ?.querySelector(".work-conflicts")
-        ?.scrollIntoView({ block: "center" });
-  }, [task, original]);
-  async function save(form: HTMLFormElement) {
-    if (busy || conflicts.length) return;
-    setError("");
-    const submitted = new FormData(form);
-    const body = {
-      ...Object.fromEntries(submitted),
-      ...(task
-        ? {
-            id: task.id,
-            projectId: task.projectId,
-            expectedVersion: task.version,
-          }
-        : {}),
-    };
-    const data = JSON.stringify(body);
-    if (request.current.data !== data)
-      request.current = { data, id: crypto.randomUUID() };
-    setBusy(true);
-    try {
-      onClose(
-        await api<Task>(
-          "/work",
-          post({ ...body, requestId: request.current.id }),
-        ),
-      );
-    } catch (e) {
-      if (e instanceof Error && "status" in e && e.status === 409) {
-        // A definitive rejection allows a new request ID on the next explicit save.
-        request.current = { data: "", id: "" };
-        if (!task) {
-          setError(e.message);
-          return;
-        }
-        try {
-          const query = new URLSearchParams({
-            projectId: task.projectId,
-            id: task.id,
-          });
-          const [latest] = (await api<Page>(`/work?${query}`)).items;
-          if (!latest || latest.version <= task.version) {
-            setError(e.message);
-            return;
-          }
-          const overlaps: Field[] = [];
-          const merged = { ...draft };
-          for (const key of Object.keys(editable) as Field[]) {
-            const mine = String(submitted.get(key) ?? "");
-            merged[key] = mine;
-            const value = latest[key] ?? "";
-            if (mine === value) continue;
-            const before = task[key] ?? "";
-            if (mine === before) merged[key] = value;
-            else if (before !== value) overlaps.push(key);
-          }
-          setDraft(merged);
-          setTask(latest);
-          setConflicts(overlaps);
-        } catch {
-          setError(
-            "Could not load the latest version. Your draft is still here. Try saving again.",
-          );
-        }
-      } else setError(e instanceof Error ? e.message : "Could not save work.");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Dialog
-      title={task ? "Update task" : "New task"}
-      busy={busy}
-      onClose={onClose}
-    >
-      <form
-        ref={dialog}
-        onSubmit={(e) => {
-          e.preventDefault();
-          void save(e.currentTarget);
-        }}
-      >
-        <fieldset className="work-fields" disabled={busy}>
-          {!task && (
-            <pl-select
-              placeholder="Select a project"
-              required
-              name="projectId"
-              value={projectId}
-            >
-              <span slot="label">Project</span>
-
-              {projects.map((p) => (
-                <pl-option key={p.id} value={p.id}>
-                  {p.name}
-                </pl-option>
-              ))}
-            </pl-select>
-          )}
-          <pl-select
-            name="status"
-            value={draft.status ?? "todo"}
-            onpl-change={(e) =>
-              setDraft((prev) => ({ ...prev, status: e.detail.value }))
-            }
-          >
-            <span slot="label">Status</span>
-            {Object.entries(states).map(([v, label]) => (
-              <pl-option key={v} value={v}>
-                {label}
-              </pl-option>
-            ))}
-          </pl-select>
-          {Object.entries(fields).map(([name, label]) => {
-            const value = draft[name as keyof typeof fields] ?? "";
-            return ["title", "owner", "branch"].includes(name) ? (
-              <pl-input
-                key={name}
-                ref={(field) => {
-                  if (name === "title") field?.setAttribute("autofocus", "");
-                }}
-                required={name === "title"}
-                id={`task-${name}`}
-                name={name}
-                value={value}
-                onpl-input={(e) =>
-                  setDraft((prev) => ({ ...prev, [name]: e.detail.value }))
-                }
-              >
-                {label}
-              </pl-input>
-            ) : (
-              <pl-textarea
-                key={name}
-                rows="2"
-                id={`task-${name}`}
-                name={name}
-                value={value}
-                onpl-input={(e) =>
-                  setDraft((prev) => ({ ...prev, [name]: e.detail.value }))
-                }
-              >
-                {label}
-              </pl-textarea>
-            );
-          })}
-          {task && task !== original && (
-            <section className="work-conflicts" role="alert">
-              <strong>Another edit was saved (v{task.version})</strong>
-              <p>
-                We kept your draft and updated untouched fields.{" "}
-                {conflicts.length
-                  ? "Resolve each difference before saving."
-                  : "Review the combined changes before saving."}
-              </p>
-              {conflicts.map((key) => (
-                <div key={key}>
-                  <b>{editable[key]}</b>
-                  <p>
-                    Latest ·{" "}
-                    {key === "status"
-                      ? states[task.status]
-                      : task[key] || "(empty)"}
-                  </p>
-                  <p>
-                    Draft ·{" "}
-                    {key === "status"
-                      ? states[draft.status as Task["status"]]
-                      : draft[key] || "(empty)"}
-                  </p>
-                  <div className="work-tools">
-                    <pl-button
-                      type="button"
-                      onClick={() => {
-                        setDraft({ ...draft, [key]: task[key] ?? "" });
-                        setConflicts(conflicts.filter((k) => k !== key));
-                      }}
-                    >
-                      Use latest
-                    </pl-button>
-                    <pl-button
-                      type="button"
-                      onClick={() =>
-                        setConflicts(conflicts.filter((k) => k !== key))
-                      }
-                    >
-                      Keep draft
-                    </pl-button>
-                  </div>
-                </div>
-              ))}
-            </section>
-          )}
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-          <div className="action-row">
-            <pl-button type="button" onClick={() => onClose()}>
-              Cancel
-            </pl-button>
-            <pl-button
-              variant="primary"
-              type="submit"
-              disabled={conflicts.length > 0}
-            >
-              {busy ? "Saving…" : "Save task"}
-            </pl-button>
-          </div>
-        </fieldset>
-      </form>
-    </Dialog>
-  );
-}
-
 function Subtasks({
   parent,
-  onSaved,
   render,
 }: {
   parent: Task;
-  onSaved: (task: Task) => void;
   render: (task: Task) => React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState<Page>();
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [limit, setLimit] = useState(30);
-  const request = useRef({ title: "", id: "" });
   const total = parent.subtaskCount ?? 0;
   const done = parent.completedSubtaskCount ?? 0;
   useEffect(() => {
@@ -342,39 +95,6 @@ function Subtasks({
       current = false;
     };
   }, [parent, open, limit]);
-  const [saveError, setSaveError] = useState("");
-  async function add(form: HTMLFormElement) {
-    const title = String(new FormData(form).get("title") ?? "").trim();
-    if (busy) return;
-    if (!title) {
-      setSaveError("Enter a subtask title.");
-      return;
-    }
-    if (request.current.title !== title)
-      request.current = { title, id: crypto.randomUUID() };
-    setBusy(true);
-    setSaveError("");
-    try {
-      const saved = await api<Task>(
-        "/work",
-        post({
-          projectId: parent.projectId,
-          parentId: parent.id,
-          title,
-          requestId: request.current.id,
-        }),
-      );
-      request.current = { title: "", id: "" };
-      form.reset();
-      onSaved(saved);
-    } catch (e) {
-      setSaveError(
-        e instanceof Error ? e.message : "Could not create subtask.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <div className="subtasks">
       <pl-button
@@ -384,29 +104,10 @@ function Subtasks({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {total ? `${done}/${total} subtasks` : open ? "Cancel" : "Add subtask"}
+        {`${done}/${total} subtasks`}
       </pl-button>
       {open && (
         <div className="subtasks-body">
-          <form
-            className="work-tools"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void add(e.currentTarget);
-            }}
-          >
-            <pl-input name="title" required disabled={busy}>
-              Subtask title
-            </pl-input>
-            <pl-button disabled={busy} type="submit">
-              {busy ? "Adding…" : "Add"}
-            </pl-button>
-          </form>
-          {saveError && (
-            <p role="alert" className="error">
-              {saveError}
-            </p>
-          )}
           {error && (
             <p role="alert" className="error">
               {error}
@@ -440,17 +141,15 @@ export function Work({
   onProject: (id: string) => void;
   onMemory: (id: string) => void;
 }) {
-  const [savedTask, setSavedTask] = useState<Task>();
   const [filter, setFilter] = useState("open");
   const [activity, setActivity] = useState<Activity>();
   const [activityError, setActivityError] = useState(false);
   const [page, setPage] = useState<Page>();
-  const [edit, setEdit] = useState<Task | "new">();
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh explicitly invalidates this page after a save or manual reload.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refresh explicitly invalidates this page on manual reload.
   useEffect(() => {
     let current = true;
     const params = new URLSearchParams({ limit: "30" });
@@ -497,46 +196,6 @@ export function Work({
       window.clearTimeout(timer);
     };
   }, [projectId, filter, cursor, refresh]);
-  const [toggling, setToggling] = useState<string>();
-  const [toggleError, setToggleError] = useState("");
-  function onSaved(saved: Task) {
-    setCursors([]);
-    setSavedTask(saved);
-    setToggleError("");
-    setRefresh((n) => n + 1);
-  }
-  async function toggle(t: Task) {
-    if (toggling) return;
-    setSavedTask(undefined);
-    setToggleError("");
-    setToggling(t.id);
-    try {
-      const saved = await api<Task>(
-        "/work",
-        post({
-          id: t.id,
-          projectId: t.projectId,
-          expectedVersion: t.version,
-          status: t.status === "done" ? "todo" : "done",
-          requestId: crypto.randomUUID(),
-        }),
-      );
-      onSaved(saved);
-    } catch (e) {
-      if (e instanceof Error && "status" in e && e.status === 409) {
-        setToggleError(
-          "This task changed. Review the latest status before trying again.",
-        );
-        setCursors([]);
-        setRefresh((n) => n + 1);
-      } else
-        setToggleError(
-          e instanceof Error ? e.message : "Could not update task.",
-        );
-    } finally {
-      setToggling(undefined);
-    }
-  }
   function renderTask(t: Task, nested = false): React.ReactNode {
     return (
       <article
@@ -544,35 +203,16 @@ export function Work({
         key={filter === "history" ? `${t.id}-${t.version}` : t.id}
       >
         <div className="work-tools">
-          {filter !== "history" && (
-            <pl-checkbox
-              size="lg"
-              aria-label={`${t.status === "done" ? "Reopen" : "Complete"} ${t.title}`}
-              checked={t.status === "done"}
-              disabled={toggling !== undefined}
-              onpl-change={(e) => {
-                (
-                  e.currentTarget as HTMLElementTagNameMap["pl-checkbox"]
-                ).checked = t.status === "done";
-                void toggle(t);
-              }}
-            />
-          )}
+          <pl-checkbox
+            size="lg"
+            aria-label={t.title}
+            checked={t.status === "done"}
+            disabled
+          />
           {t.parentId && !nested && <small>Subtask</small>}
           <strong data-status={t.status}>{states[t.status]}</strong>
           <span>{t.owner || "Unassigned"}</span>
           <small>{t.branch}</small>
-          {filter !== "history" && (
-            <pl-button
-              type="button"
-              onClick={() => {
-                setSavedTask(undefined);
-                setEdit(t);
-              }}
-            >
-              Update
-            </pl-button>
-          )}
         </div>
         <h2 className="work-title" data-status={t.status}>
           {t.title}
@@ -596,12 +236,8 @@ export function Work({
           </small>
         </footer>
 
-        {!nested && !t.parentId && filter === "open" && (
-          <Subtasks
-            parent={t}
-            onSaved={onSaved}
-            render={(child) => renderTask(child, true)}
-          />
+        {!nested && (t.subtaskCount ?? 0) > 0 && filter === "open" && (
+          <Subtasks parent={t} render={(child) => renderTask(child, true)} />
         )}
       </article>
     );
@@ -612,19 +248,8 @@ export function Work({
       <header className="page-heading">
         <div>
           <h1>Work</h1>
-          <p>Assignments, blockers and handoffs across sessions</p>
+          <p>Agents update tasks and subtasks here.</p>
         </div>
-        <pl-button
-          type="button"
-          variant="primary"
-          disabled={!projects.length}
-          onClick={() => {
-            setSavedTask(undefined);
-            setEdit("new");
-          }}
-        >
-          New task
-        </pl-button>
       </header>
       <div className="work-tools">
         <pl-select
@@ -644,7 +269,6 @@ export function Work({
           value={filter}
           onpl-change={(e) => {
             setCursors([]);
-            setSavedTask(undefined);
             setPage(undefined);
             setFilter(e.detail.value);
           }}
@@ -665,16 +289,6 @@ export function Work({
         <p className="error" role="alert">
           {error}
           {page ? " Showing previous results." : ""}
-        </p>
-      )}
-      {toggleError && (
-        <p role="alert" className="error">
-          {toggleError}
-        </p>
-      )}
-      {savedTask && (
-        <p role="status" className="notice">
-          Saved · {savedTask.title} · {states[savedTask.status]}
         </p>
       )}
       {activityError && (
@@ -718,8 +332,8 @@ export function Work({
           <h2>No matching work</h2>
           <p>
             {projects.length
-              ? "Create a task or choose another view."
-              : "Create a project to start tracking work."}
+              ? "Try another view or check back when an agent adds work."
+              : "No projects are tracking work yet."}
           </p>
         </div>
       )}
@@ -748,17 +362,6 @@ export function Work({
           </pl-button>
         )}
       </div>
-      {edit && (
-        <EditTask
-          projects={projects}
-          projectId={projectId}
-          task={edit === "new" ? undefined : edit}
-          onClose={(saved) => {
-            setEdit(undefined);
-            if (saved) onSaved(saved);
-          }}
-        />
-      )}
     </section>
   );
 }
@@ -869,7 +472,7 @@ export function Overview({
           ))}
 
           <pl-button type="button" variant="ghost" onClick={onWork}>
-            {work.nextCursor ? "View all work" : "Manage work"}
+            {work.nextCursor ? "View all work" : "View work"}
           </pl-button>
         </div>
       )}

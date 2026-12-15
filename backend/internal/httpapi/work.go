@@ -66,7 +66,7 @@ func invalidWork() error {
 	return &protocolError{"VALIDATION_FAILED", "Invalid work request.", 400}
 }
 
-// Browser edits bypass the collector. Reject common credential formats before
+// Reject common credential formats before
 // any work revision is committed. A free-form secret can still elude detection.
 var workCredential = regexp.MustCompile(`(?i)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----` +
 	`|\b(?:gh[pousr]_|github_pat_|sk-|[sr]k_(?:live|test)_|xox[abeprs]-|tskey-[a-z]+-|npm_|AIza)[a-z0-9_-]{16,}` +
@@ -78,8 +78,13 @@ func (s *SSH) SaveWork() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 		defer cancel()
-		if _, err := apiActor(ctx, s.Store.DB, r, s.Origin); err != nil {
+		actor, err := apiActor(ctx, s.Store.DB, r, s.Origin)
+		if err != nil {
 			s.fail(w, err)
+			return
+		}
+		if actor["kind"] != "agent" {
+			Error(w, 403, "AUTH_INVALID", "Only agents can change work.")
 			return
 		}
 		var body map[string]any

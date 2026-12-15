@@ -2027,8 +2027,8 @@ when it is true; absent means false.
 
 ## Work and agent activity
 
-These routes accept an authenticated browser or machine session. Browser writes
-require the configured origin. Schema 5 adds append-only work revisions without
+Browser and machine sessions can read work. Only authenticated machine
+sessions can write tasks or subtasks. Browser writes return HTTP 403. Schema 5 adds append-only work revisions without
 changing historical captures. Operational database backups include work and
 retry identities. Native knowledge archives exclude both.
 

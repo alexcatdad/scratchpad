@@ -22,7 +22,7 @@ and reviews suggestions. External tickets can remain the source of scope.
 ## Work and handoffs
 
 Track assignments independently of memory records. Each task has a stable ID
-and versioned updates. Agents and the owner can record progress, blockers,
+and versioned updates. The dashboard is read-only for work. Agents record progress, blockers,
 next actions and verification. Keep the submitting credential separate from
 the reported agent, session and assignee. Preserve every revision. Reject
 stale edits and replay identical requests without duplicating them.

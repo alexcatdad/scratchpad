@@ -3873,6 +3873,7 @@
       },
       "post": {
         "operationId": "post_work",
+        "security": [{ "mcpBearer": [] }],
         "summary": "Create or update a task with durable replay and optimistic concurrency",
         "parameters": [
           {

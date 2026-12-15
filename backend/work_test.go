@@ -29,10 +29,16 @@ func TestWorkHandoff(t *testing.T) {
 				"projectId": project, "requestId": "transfer", "id": id, "expectedVersion": 1,
 				"owner": "worker B", "progress": "Built", "status": "blocked", "blocker": "Needs review", "nextAction": "Sign off",
 			}
-			code, second := proxyAuthRequest(t, origin, "POST", "/work", "", handoff, browser)
-			if code != 200 || second["version"] != float64(2) || second["actor"].(map[string]any)["kind"] != "user" ||
+			if code, _ := proxyAuthRequest(t, origin, "POST", "/work", "", handoff, browser); code != 403 {
+				t.Fatalf("browser edit: %d", code)
+			}
+			if code, _ := proxyAuthRequest(t, origin, "GET", "/work", "", nil, browser); code != 200 {
+				t.Fatalf("browser read: %d", code)
+			}
+			code, second := curationRequest(t, origin, "POST", "/work", handoff)
+			if code != 200 || second["version"] != float64(2) || second["actor"].(map[string]any)["kind"] != "agent" ||
 				second["title"] != first["title"] || second["branch"] != "feature" || second["sessionId"] != "" || second["agent"] != "" {
-				t.Fatalf("operator handoff: %d %v", code, second)
+				t.Fatalf("agent handoff: %d %v", code, second)
 			}
 			handoff["requestId"] = "stale"
 			if code, response := curationRequest(t, origin, "POST", "/work", handoff); code != 409 || response["error"].(map[string]any)["details"].(map[string]any)["currentVersion"] != float64(2) {
@@ -129,11 +135,14 @@ func TestWorkValidation(t *testing.T) {
 		}
 	}
 	project := agentEventProject(t, origin, "https://git.invalid/work/validate.git", false)
+	if code, _ := proxyAuthRequest(t, origin, "POST", "/work", "", map[string]any{"projectId": project, "title": "Browser task", "requestId": "web"}, browser); code != 403 {
+		t.Fatalf("browser creation: %d", code)
+	}
 	for _, sample := range []string{"password=synthetic123", "Bearer " + strings.Repeat("x", 20), "https://user:example@host.invalid"} {
 		body := map[string]any{"projectId": project, "requestId": "request", "title": "Check", "progress": sample}
-		code, got := proxyAuthRequest(t, origin, "POST", "/work", "", body, browser)
+		code, got := curationRequest(t, origin, "POST", "/work", body)
 		if code != 400 || strings.Contains(fmt.Sprint(got), sample) {
-			t.Fatalf("unsafe browser request: %d", code)
+			t.Fatalf("unsafe agent request: %d", code)
 		}
 	}
 	for _, body := range []map[string]any{

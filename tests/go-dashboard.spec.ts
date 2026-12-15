@@ -271,165 +271,9 @@ for (const engine of ["sqlite", "postgres"] as const) {
         .getByRole("option", { name: "Go dashboard project", exact: true })
         .click();
       await expect(page.getByText("Recent agent activity (0)")).toBeVisible();
-      await page.getByRole("button", { name: "New task" }).click();
-      await page
-        .getByRole("textbox", { name: "Task", exact: true })
-        .fill("Verify handoff");
-      await page
-        .getByRole("textbox", { name: "Assigned to", exact: false })
-        .fill("Test agent");
-      const creation = page.waitForRequest(
-        (r) => r.method() === "POST" && r.url().endsWith("/api/v1/work"),
+      await expect(page.getByRole("button", { name: "New task" })).toHaveCount(
+        0,
       );
-      await page.getByRole("button", { name: "Save task" }).click();
-      await expect(
-        page.getByRole("heading", { name: "Verify handoff" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("combobox", { name: "Show work", exact: false }),
-      ).toContainText("Open work");
-      await page.getByRole("button", { name: "Add subtask" }).click();
-      await page
-        .getByRole("textbox", { name: "Subtask title" })
-        .fill("Check handoff");
-      await page.getByRole("button", { name: "Add", exact: true }).click();
-      const child = page.getByRole("checkbox", {
-        name: "Complete Check handoff",
-      });
-      await child.click();
-      await expect(
-        page.getByRole("button", { name: "1/1 subtasks" }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("checkbox", { name: "Complete Verify handoff" }),
-      ).not.toBeChecked();
-      await page
-        .getByRole("checkbox", { name: "Reopen Check handoff" })
-        .click();
-      await expect(
-        page.getByRole("button", { name: "0/1 subtasks" }),
-      ).toBeVisible();
-      await child.click();
-      await page.getByRole("button", { name: "1/1 subtasks" }).click();
-      const other = await page.context().newPage();
-      await other.goto(origin);
-      await other.getByRole("button", { name: "Work", exact: true }).click();
-      await other.getByRole("button", { name: "Update", exact: true }).click();
-      await other
-        .getByRole("textbox", { name: "Assigned to", exact: false })
-        .fill("Second agent");
-      await other
-        .getByRole("textbox", { name: "Progress", exact: true })
-        .fill("Review complete");
-      await page.getByRole("button", { name: "Update", exact: true }).click();
-      await page.getByRole("combobox", { name: "Status", exact: true }).click();
-      await page.getByRole("option", { name: "Done", exact: true }).click();
-      await page
-        .getByRole("textbox", { name: "Verification", exact: true })
-        .fill("Synthetic check passed");
-      await page
-        .getByRole("textbox", { name: "Assigned to", exact: false })
-        .fill("Operator");
-      // Force a real idempotency collision without advancing the task version.
-      const usedId = (await creation).postDataJSON().requestId;
-      let rejectedId = "";
-      await page.route(
-        "**/api/v1/work",
-        async (route) => {
-          const body = route.request().postDataJSON();
-          rejectedId = body.requestId;
-          await route.continue({
-            postData: JSON.stringify({ ...body, requestId: usedId }),
-          });
-        },
-        { times: 1 },
-      );
-      await page.getByRole("button", { name: "Save task" }).click();
-      await expect(
-        page.getByText("The request identity has already been used."),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("textbox", { name: "Assigned to", exact: false }),
-      ).toHaveValue("Operator");
-      await expect(page.getByText(/Another edit was saved/)).toHaveCount(0);
-      await other.getByRole("button", { name: "Save task" }).click();
-      await expect(
-        other.getByText("Saved · Verify handoff · To do"),
-      ).toBeVisible();
-      const retry = page.waitForRequest(
-        (r) => r.method() === "POST" && r.url().endsWith("/api/v1/work"),
-      );
-      await page.getByRole("button", { name: "Save task" }).click();
-      expect((await retry).postDataJSON().requestId).not.toBe(rejectedId);
-      await expect(page.getByText("Latest · Second agent")).toBeVisible();
-      await expect(page.getByText("Draft · Operator")).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Save task" }),
-      ).toBeDisabled();
-      await expect(
-        page.getByRole("textbox", { name: "Progress", exact: true }),
-      ).toHaveValue("Review complete");
-      await expect(
-        page.getByRole("textbox", { name: "Verification", exact: true }),
-      ).toHaveValue("Synthetic check passed");
-      await page.getByRole("button", { name: "Use latest" }).click();
-      await expect(
-        page.getByRole("textbox", { name: "Assigned to", exact: false }),
-      ).toHaveValue("Second agent");
-      await other.getByRole("button", { name: "Update", exact: true }).click();
-      await other
-        .getByRole("textbox", { name: "Verification", exact: true })
-        .fill("Manual check");
-      await other.getByRole("button", { name: "Save task" }).click();
-      await expect(
-        other.getByRole("article").getByText("Manual check"),
-      ).toBeVisible();
-      await other.close();
-      const desktop = page.viewportSize();
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.getByRole("button", { name: "Save task" }).click();
-      await expect(page.getByText("Another edit was saved (v3)")).toBeVisible();
-      await expect(page.getByText("Latest · Manual check")).toBeVisible();
-      await expect(
-        page.getByText("Draft · Synthetic check passed"),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: "Save task" }),
-      ).toBeDisabled();
-      await expect(
-        page.getByRole("button", { name: "Keep draft" }),
-      ).toBeInViewport();
-      await page.getByRole("button", { name: "Keep draft" }).click();
-      await expect(
-        page.getByRole("textbox", { name: "Verification", exact: true }),
-      ).toHaveValue("Synthetic check passed");
-      if (desktop) await page.setViewportSize(desktop);
-      await page.getByRole("button", { name: "Save task" }).click();
-      await expect(
-        page.getByText("Saved · Verify handoff · Done"),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("combobox", { name: "Show work", exact: false }),
-      ).toContainText("Open work");
-      await expect(
-        page.getByRole("heading", { name: "No matching work" }),
-      ).toBeVisible();
-      await page
-        .getByRole("combobox", { name: "Show work", exact: false })
-        .click();
-      await page.getByRole("option", { name: "Done", exact: true }).click();
-      await expect(page.getByText("Second agent")).toBeVisible();
-      await expect(page.getByText("Review complete")).toBeVisible();
-      await expect(page.getByText("Synthetic check passed")).toBeVisible();
-      await page
-        .getByRole("combobox", { name: "Show work", exact: false })
-        .click();
-      await page
-        .getByRole("option", { name: "Activity history", exact: true })
-        .click();
-      await expect(
-        page.getByRole("heading", { name: "Verify handoff" }),
-      ).toHaveCount(4);
       await page.getByRole("button", { name: "Memory", exact: true }).click();
       await page
         .getByRole("button", { name: "New record", exact: true })
@@ -577,6 +421,55 @@ for (const engine of ["sqlite", "postgres"] as const) {
       });
       expect(verified.status).toBe(200);
       const session = (await verified.json()) as { accessToken: string };
+      const saveWork = async (edit: Record<string, unknown>) => {
+        const result = await fetch(`${origin}/api/v1/work`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${session.accessToken}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            projectId: capturedRecord.record.projectId,
+            requestId: randomUUID(),
+            ...edit,
+          }),
+        });
+        expect(result.status).toBe(200);
+        return (await result.json()) as { id: string; version: number };
+      };
+      const parent = await saveWork({
+        title: "Verify handoff",
+        status: "active",
+      });
+      const child = await saveWork({
+        title: "Check handoff",
+        parentId: parent.id,
+      });
+      const work = await page.context().newPage();
+      await work.goto(`${origin}/?view=Work`);
+      const parentBox = work.getByRole("checkbox", { name: "Verify handoff" });
+      await expect(parentBox).toBeDisabled();
+      await work.getByRole("button", { name: "0/1 subtasks" }).click();
+      const childBox = work.getByRole("checkbox", { name: "Check handoff" });
+      await expect(childBox).toBeDisabled();
+      await expect(childBox).not.toBeChecked();
+      await expect(
+        work.getByRole("button", {
+          name: /^(New task|Add subtask|Update|Save task)$/,
+        }),
+      ).toHaveCount(0);
+      await saveWork({
+        id: child.id,
+        expectedVersion: child.version,
+        status: "done",
+      });
+      await work.getByRole("button", { name: "Refresh", exact: true }).click();
+      await expect(
+        work.getByRole("button", { name: "1/1 subtasks" }),
+      ).toBeVisible();
+      await expect(childBox).toBeChecked();
+      await expect(parentBox).not.toBeChecked();
+      await work.close();
       const machineRecord = () =>
         fetch(`${origin}/api/v1/records/${capturedRecord.record.id}`, {
           headers: { Authorization: `Bearer ${session.accessToken}` },
