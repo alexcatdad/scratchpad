@@ -354,7 +354,11 @@ test("GitHub owner onboarding, cached MCP access, revocation and recovery preser
   });
   const token = admin("setup").trim().split("\n").at(-1) ?? "";
   await page.goto(origin);
-  await page.getByLabel("Setup or recovery token").fill(token);
+  await page
+    .locator("pl-input")
+    .filter({ hasText: "Setup or recovery token" })
+    .locator("input")
+    .fill(token);
   await page
     .getByRole("button", { name: "Sign in with GitHub", exact: true })
     .click();
@@ -717,7 +721,11 @@ test("GitHub owner onboarding, cached MCP access, revocation and recovery preser
   await page
     .getByRole("button", { name: "Recover access", exact: true })
     .click();
-  await page.getByLabel("Setup or recovery token").fill(recovery);
+  await page
+    .locator("pl-input")
+    .filter({ hasText: "Setup or recovery token" })
+    .locator("input")
+    .fill(recovery);
   account = { id: 987654322, login: "synthetic-recovered-owner", type: "User" };
   await page
     .getByRole("button", { name: "Recover with GitHub", exact: true })

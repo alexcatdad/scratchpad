@@ -45,10 +45,13 @@ test("concurrent agents retain captures and retries through restart and report t
         automaticPresenceSimulation: true,
       },
     });
+    const token = harness.admin("setup").trim().split("\n").at(-1) ?? "";
     await page.goto(harness.origin);
     await page
-      .getByLabel("Setup or recovery token")
-      .fill(harness.admin("setup").trim().split("\n").at(-1) ?? "");
+      .locator("pl-input")
+      .filter({ hasText: "Setup or recovery token" })
+      .locator("input")
+      .fill(token);
     await page
       .getByRole("button", { name: "Register passkey", exact: true })
       .click();

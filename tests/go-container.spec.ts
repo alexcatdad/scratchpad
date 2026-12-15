@@ -318,13 +318,15 @@ for (const scenario of [
         },
       });
       await page.goto(origin);
-      await page.getByLabel("Setup or recovery token").fill(token);
+      await page
+        .getByRole("textbox", { name: "Setup or recovery token", exact: false })
+        .fill(token);
       await page
         .getByRole("button", { name: "Register passkey", exact: true })
         .click();
       await page.getByRole("button", { name: "Projects", exact: true }).click();
       await page
-        .getByLabel("Project name", { exact: true })
+        .getByRole("textbox", { name: "Project name", exact: true })
         .fill("Container restore project");
       await page
         .getByRole("button", { name: "Create project", exact: true })
@@ -339,12 +341,13 @@ for (const scenario of [
       await page
         .getByRole("button", { name: "New record", exact: true })
         .click();
-      await page.getByLabel("Type", { exact: true }).selectOption("finding");
+      await page.getByRole("combobox", { name: "Type", exact: true }).click();
+      await page.getByRole("option", { name: "Finding", exact: true }).click();
       await page
-        .getByLabel("Title", { exact: true })
+        .getByRole("textbox", { name: "Title", exact: true })
         .fill("Container snapshot evidence");
       await page
-        .getByLabel("Finding", { exact: true })
+        .getByRole("textbox", { name: "Finding", exact: true })
         .fill("The operational snapshot retains this immutable capture.");
       const captureResponse = page.waitForResponse(
         (response) =>
@@ -537,12 +540,13 @@ for (const scenario of [
       await page
         .getByRole("button", { name: "New record", exact: true })
         .click();
-      await page.getByLabel("Type", { exact: true }).selectOption("finding");
+      await page.getByRole("combobox", { name: "Type", exact: true }).click();
+      await page.getByRole("option", { name: "Finding", exact: true }).click();
       await page
-        .getByLabel("Title", { exact: true })
+        .getByRole("textbox", { name: "Title", exact: true })
         .fill("After snapshot capture");
       await page
-        .getByLabel("Finding", { exact: true })
+        .getByRole("textbox", { name: "Finding", exact: true })
         .fill("The restored snapshot must exclude this later write.");
       await page
         .getByRole("button", { name: "Save record", exact: true })
@@ -573,12 +577,15 @@ for (const scenario of [
         await page
           .getByRole("button", { name: "New record", exact: true })
           .click();
-        await page.getByLabel("Type", { exact: true }).selectOption("finding");
+        await page.getByRole("combobox", { name: "Type", exact: true }).click();
         await page
-          .getByLabel("Title", { exact: true })
+          .getByRole("option", { name: "Finding", exact: true })
+          .click();
+        await page
+          .getByRole("textbox", { name: "Title", exact: true })
           .fill("Go post-upgrade capture");
         await page
-          .getByLabel("Finding", { exact: true })
+          .getByRole("textbox", { name: "Finding", exact: true })
           .fill("Preserve this on the upgraded source only.");
         await page
           .getByRole("button", { name: "Save record", exact: true })

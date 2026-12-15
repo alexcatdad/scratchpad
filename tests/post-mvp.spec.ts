@@ -415,7 +415,11 @@ test("private AI settings, evidence review, semantic search and document downloa
   });
   const token = setupToken().trim().split("\n").at(-1) ?? "";
   await page.goto(origin);
-  await page.getByLabel("Setup or recovery token").fill(token);
+  await page
+    .locator("pl-input")
+    .filter({ hasText: "Setup or recovery token" })
+    .locator("input")
+    .fill(token);
   await page
     .getByRole("button", { name: "Register passkey", exact: true })
     .click();
@@ -491,7 +495,7 @@ test("private AI settings, evidence review, semantic search and document downloa
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page
-    .getByLabel("Owner display name", { exact: true })
+    .getByRole("textbox", { name: "Owner display name", exact: true })
     .fill("Synthetic owner");
   await page.getByRole("button", { name: "Save profile", exact: true }).click();
   await expect(page.getByText("Profile saved.", { exact: true })).toBeVisible();
@@ -561,7 +565,9 @@ test("private AI settings, evidence review, semantic search and document downloa
       { exact: true },
     ),
   ).toBeVisible();
-  await page.getByLabel("GitHub username", { exact: true }).fill("octocat");
+  await page
+    .getByRole("textbox", { name: "GitHub username", exact: true })
+    .fill("octocat");
   await page
     .getByRole("button", { name: "Link GitHub profile", exact: true })
     .click();
@@ -576,9 +582,9 @@ test("private AI settings, evidence review, semantic search and document downloa
   );
   await page.reload();
   await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(page.getByLabel("GitHub username", { exact: true })).toHaveValue(
-    "octocat",
-  );
+  await expect(
+    page.getByRole("textbox", { name: "GitHub username", exact: true }),
+  ).toHaveValue("octocat");
   await page
     .getByRole("button", { name: "Refresh GitHub profile", exact: true })
     .click();
@@ -626,11 +632,14 @@ test("private AI settings, evidence review, semantic search and document downloa
     .click();
   const defaults = page.getByRole("region", { name: "New project defaults" });
   await defaults
-    .getByLabel("Allow repository mirroring by default", { exact: true })
+    .getByRole("checkbox", {
+      name: "Allow repository mirroring by default",
+      exact: true,
+    })
     .check();
   await defaults
     .getByRole("group", { name: "Default enabled capture types", exact: true })
-    .getByLabel("Question & answer", { exact: true })
+    .getByRole("checkbox", { name: "Question & answer", exact: true })
     .uncheck();
   await defaults
     .getByRole("button", { name: "Save project defaults", exact: true })
@@ -694,7 +703,8 @@ test("private AI settings, evidence review, semantic search and document downloa
     .getByRole("button", { name: "Project defaults", exact: true })
     .click();
   await expect(
-    defaults.getByLabel("Allow repository mirroring by default", {
+    defaults.getByRole("checkbox", {
+      name: "Allow repository mirroring by default",
       exact: true,
     }),
   ).toBeChecked();
@@ -704,29 +714,36 @@ test("private AI settings, evidence review, semantic search and document downloa
         name: "Default enabled capture types",
         exact: true,
       })
-      .getByLabel("Question & answer", { exact: true }),
+      .getByRole("checkbox", { name: "Question & answer", exact: true }),
   ).not.toBeChecked();
 
   await page.getByRole("button", { name: "AI provider", exact: true }).click();
   const aiSettings = page.getByRole("region", { name: "AI provider settings" });
-  await aiSettings.getByLabel("Enable AI processing", { exact: true }).check();
   await aiSettings
-    .getByLabel("OpenAI-compatible base URL", { exact: false })
+    .getByRole("checkbox", { name: "Enable AI processing", exact: true })
+    .check();
+  await aiSettings
+    .getByRole("textbox", { name: "OpenAI-compatible base URL", exact: false })
     .fill(providerUrl);
   await aiSettings
-    .getByLabel("LLM model", { exact: true })
+    .getByRole("textbox", { name: "LLM model", exact: true })
     .fill("synthetic-completion");
   await aiSettings
-    .getByLabel("Embedding model", { exact: true })
+    .getByRole("textbox", { name: "Embedding model", exact: true })
     .fill("synthetic-embedding");
   await aiSettings
-    .getByLabel("Embedding dimensions", { exact: true })
+    .getByRole("spinbutton", { name: "Embedding dimensions", exact: true })
     .fill("3");
   await aiSettings
-    .getByLabel("Analysis interval (minutes)", { exact: false })
+    .getByRole("spinbutton", {
+      name: "Analysis interval (minutes)",
+      exact: false,
+    })
     .fill("0");
   await aiSettings
-    .getByLabel("Provider API key", { exact: false })
+    .locator("pl-input")
+    .filter({ hasText: "Provider API key" })
+    .locator("input")
     .fill("synthetic-secret-key");
   const saved = page.waitForResponse(
     (response) =>
@@ -829,7 +846,7 @@ test("private AI settings, evidence review, semantic search and document downloa
     .click();
   await awaitJobs(page);
   await page
-    .getByLabel("Meaning to search for", { exact: true })
+    .getByRole("textbox", { name: "Meaning to search for", exact: true })
     .fill("avoid repeating an earlier CI investigation");
   await page
     .getByRole("button", { name: "Search by meaning", exact: true })
@@ -854,8 +871,11 @@ test("private AI settings, evidence review, semantic search and document downloa
   ).toBeVisible();
   await page.getByRole("button", { name: "Insights", exact: true }).click();
   await page
-    .getByLabel("Insight project", { exact: false })
-    .selectOption(projects[0]?.id ?? "");
+    .getByRole("combobox", { name: "Insight project", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: "Synthetic CI Alpha", exact: true })
+    .click();
   await page.getByRole("button", { name: "Documents", exact: true }).click();
   for (const format of [
     "handoff",
@@ -865,8 +885,9 @@ test("private AI settings, evidence review, semantic search and document downloa
     "adr",
   ]) {
     await page
-      .getByLabel("Document kind", { exact: false })
-      .selectOption(format);
+      .getByRole("combobox", { name: "Document kind", exact: true })
+      .click();
+    await page.locator(`pl-option[value="${format}"]:visible`).click();
     await page
       .getByRole("button", { name: "Generate document", exact: true })
       .click();
@@ -974,8 +995,11 @@ test("private AI settings, evidence review, semantic search and document downloa
   ).toBe(true);
   await page.getByRole("button", { name: "Insights", exact: true }).click();
   await page
-    .getByLabel("Insight project", { exact: false })
-    .selectOption(projects[0]?.id ?? "");
+    .getByRole("combobox", { name: "Insight project", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: "Synthetic CI Alpha", exact: true })
+    .click();
   const enqueue = page.waitForResponse(
     (response) =>
       response.request().method() === "POST" &&
@@ -1041,7 +1065,7 @@ test("private AI settings, evidence review, semantic search and document downloa
   expect(await mobileFits()).toBe(true);
   await page.getByRole("button", { name: "Insights", exact: true }).click();
   await expect(
-    page.getByLabel("Insight project", { exact: false }),
+    page.getByRole("combobox", { name: "Insight project", exact: false }),
   ).toBeVisible();
   await page
     .getByRole("button", { name: "Background jobs", exact: true })
@@ -1051,7 +1075,7 @@ test("private AI settings, evidence review, semantic search and document downloa
   ).toBeVisible();
   await page.getByRole("button", { name: "Documents", exact: true }).click();
   await expect(
-    page.getByLabel("Document kind", { exact: false }),
+    page.getByRole("combobox", { name: "Document kind", exact: false }),
   ).toBeVisible();
   expect(await mobileFits()).toBe(true);
   await page

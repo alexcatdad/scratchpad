@@ -63,7 +63,11 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   const output = admin("setup");
   const token = output.trim().split("\n").at(-1) ?? "";
   await page.goto(origin);
-  await page.getByLabel("Setup or recovery token").fill(token);
+  await page
+    .locator("pl-input")
+    .filter({ hasText: "Setup or recovery token" })
+    .locator("input")
+    .fill(token);
   await page
     .getByRole("button", { name: "Register passkey", exact: true })
     .click();
@@ -88,7 +92,7 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   ).toBeVisible();
   expect((await searched).status()).toBe(200);
   await expect(
-    page.getByLabel("Search your memory", { exact: true }),
+    page.getByRole("textbox", { name: "Search your memory", exact: true }),
   ).toHaveValue(marker);
   const statuses = await page.evaluate(
     async ({ marker, markerId }) => {
@@ -129,7 +133,9 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   // Leave the URL-scoped private filters before continuing the workflow.
   await page.goto(origin);
   await page.getByRole("button", { name: "Projects", exact: true }).click();
-  await page.getByLabel("Project name", { exact: true }).fill("Scratchpad");
+  await page
+    .getByRole("textbox", { name: "Project name", exact: true })
+    .fill("Scratchpad");
   await page
     .getByRole("button", { name: "Create project", exact: true })
     .click();
@@ -137,17 +143,22 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
     page.getByRole("heading", { name: "Scratchpad", exact: true }),
   ).toBeVisible();
   await page.getByText("Project settings", { exact: true }).click();
-  await page.getByLabel("Allow repository mirroring", { exact: true }).check();
   await page
-    .getByLabel("Include in cross-project analysis", { exact: true })
+    .getByRole("checkbox", { name: "Allow repository mirroring", exact: true })
+    .check();
+  await page
+    .getByRole("checkbox", {
+      name: "Include in cross-project analysis",
+      exact: true,
+    })
     .uncheck();
   await page
     .getByRole("group", { name: "Record types to mirror", exact: true })
-    .getByLabel("Finding", { exact: true })
+    .getByRole("checkbox", { name: "Finding", exact: true })
     .check();
   await page
     .getByRole("group", { name: "Enabled capture types", exact: true })
-    .getByLabel("Question & answer", { exact: true })
+    .getByRole("checkbox", { name: "Question & answer", exact: true })
     .uncheck();
   const settingsSaved = page.waitForResponse(
     (response) =>
@@ -162,20 +173,26 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   await page.getByRole("button", { name: "Projects", exact: true }).click();
   await page.getByText("Project settings", { exact: true }).click();
   await expect(
-    page.getByLabel("Allow repository mirroring", { exact: true }),
+    page.getByRole("checkbox", {
+      name: "Allow repository mirroring",
+      exact: true,
+    }),
   ).toBeChecked();
   await expect(
-    page.getByLabel("Include in cross-project analysis", { exact: true }),
+    page.getByRole("checkbox", {
+      name: "Include in cross-project analysis",
+      exact: true,
+    }),
   ).not.toBeChecked();
   await expect(
     page
       .getByRole("group", { name: "Record types to mirror", exact: true })
-      .getByLabel("Finding", { exact: true }),
+      .getByRole("checkbox", { name: "Finding", exact: true }),
   ).toBeChecked();
   await expect(
     page
       .getByRole("group", { name: "Enabled capture types", exact: true })
-      .getByLabel("Question & answer", { exact: true }),
+      .getByRole("checkbox", { name: "Question & answer", exact: true }),
   ).not.toBeChecked();
   await page.getByRole("dialog").press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -185,22 +202,22 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   await page.getByRole("button", { name: "Edit project", exact: true }).click();
   await expect(
     page
-      .getByRole("dialog")
-      .getByLabel("Project display name", { exact: true }),
+      .locator("pl-dialog")
+      .getByRole("textbox", { name: "Project display name", exact: true }),
   ).toHaveValue("Scratchpad");
   await page
-    .getByRole("dialog")
-    .getByLabel("Project display name", { exact: true })
+    .locator("pl-dialog")
+    .getByRole("textbox", { name: "Project display name", exact: true })
     .fill("Unsaved name");
   await page
-    .getByRole("dialog")
+    .locator("pl-dialog")
     .getByRole("button", { name: "Close", exact: true })
     .click();
   await page.getByRole("button", { name: "Edit project", exact: true }).click();
   await expect(
     page
-      .getByRole("dialog")
-      .getByLabel("Project display name", { exact: true }),
+      .locator("pl-dialog")
+      .getByRole("textbox", { name: "Project display name", exact: true }),
   ).toHaveValue("Scratchpad");
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
@@ -212,20 +229,24 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole("button", { name: "Memory", exact: true }).click();
   await page.getByRole("button", { name: "New record", exact: true }).click();
-  await expect(
-    page.getByLabel("Type", { exact: true }).locator('option[value="qa"]'),
-  ).toHaveCount(0);
+  await expect(page.locator('pl-dialog pl-option[value="qa"]')).toHaveCount(0);
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByLabel("Type", { exact: true }).selectOption("decision");
-  await page.getByLabel("Title", { exact: true }).fill("Start with SQLite");
+  await page.getByRole("combobox", { name: "Type", exact: true }).click();
+  await page.getByRole("option", { name: "Decision", exact: true }).click();
   await page
-    .getByLabel("Decision", { exact: true })
+    .getByRole("textbox", { name: "Title", exact: true })
+    .fill("Start with SQLite");
+  await page
+    .getByRole("textbox", { name: "Decision", exact: true })
     .fill("Use SQLite for the first self-hosted installation.");
   await page
-    .getByLabel("Rationale")
+    .getByRole("textbox", { name: "Rationale", exact: false })
     .fill("Keep installation and backup simple.");
   await page.getByRole("button", { name: "Save record", exact: true }).click();
-  await page.getByRole("button", { name: /Start with SQLite/ }).click();
+  await page
+    .getByRole("region", { name: "Records" })
+    .getByRole("button", { name: /Start with SQLite/ })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Start with SQLite", exact: true }),
   ).toBeVisible();
@@ -249,10 +270,10 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByText("Edit display title", { exact: true }).click();
   await page
-    .getByLabel("Display title", { exact: true })
+    .getByRole("textbox", { name: "Display title", exact: true })
     .fill("SQLite keeps setup simple");
   await page
-    .getByLabel("Tags, separated by commas", { exact: true })
+    .getByRole("textbox", { name: "Tags, separated by commas", exact: true })
     .fill("storage");
   await page.getByRole("button", { name: "Save title", exact: true }).click();
   await expect(
@@ -265,34 +286,43 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
     .getByRole("button", { name: "Back to results", exact: true })
     .click();
   await page.getByText("More filters", { exact: true }).click();
-  await page.getByLabel("Tag", { exact: true }).fill("nonexistent-tag");
+  await page
+    .getByRole("textbox", { name: "Tag", exact: true })
+    .fill("nonexistent-tag");
   await page
     .getByRole("button", { name: "Apply filters", exact: true })
     .click();
   await expect(
     page.getByText("No matching records.", { exact: true }),
   ).toBeVisible();
-  await page.getByLabel("Tag", { exact: true }).fill("storage");
+  await page.getByRole("textbox", { name: "Tag", exact: true }).fill("storage");
   await page
     .getByRole("button", { name: "Apply filters", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: /SQLite keeps setup simple/ }),
+    page
+      .getByRole("region", { name: "Records" })
+      .getByRole("button", { name: /SQLite keeps setup simple/ }),
   ).toBeVisible();
-  await page.getByLabel("Tag", { exact: true }).fill("");
+  await page.getByRole("textbox", { name: "Tag", exact: true }).fill("");
   await page
     .getByRole("button", { name: "Apply filters", exact: true })
     .click();
   await expect(
-    page.getByRole("button", { name: /SQLite keeps setup simple/ }),
+    page
+      .getByRole("region", { name: "Records" })
+      .getByRole("button", { name: /SQLite keeps setup simple/ }),
   ).toBeVisible();
-  await page.getByRole("button", { name: /SQLite keeps setup simple/ }).click();
+  await page
+    .getByRole("region", { name: "Records" })
+    .getByRole("button", { name: /SQLite keeps setup simple/ })
+    .click();
   await page.getByText("Add evidence", { exact: true }).click();
   await page
-    .getByLabel("Reference", { exact: true })
+    .getByRole("textbox", { name: "Reference", exact: true })
     .fill("https://example.com/decision-evidence");
   await page
-    .getByLabel("Description", { exact: true })
+    .getByRole("textbox", { name: "Description", exact: true })
     .fill("Reviewed storage tradeoff");
   await page
     .getByRole("button", { name: "Save evidence", exact: true })
@@ -303,26 +333,36 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   await page.getByText(/Audit trail \(/).click();
   await expect(page.getByText(/Record.curated/)).toBeVisible();
   await page.getByRole("button", { name: "New record", exact: true }).click();
-  await page.getByLabel("Type", { exact: true }).selectOption("decision");
+  await page.getByRole("combobox", { name: "Type", exact: true }).click();
+  await page.getByRole("option", { name: "Decision", exact: true }).click();
   await page
-    .getByLabel("Title", { exact: true })
+    .getByRole("textbox", { name: "Title", exact: true })
     .fill("Keep SQLite after review");
   await page
-    .getByLabel("Decision", { exact: true })
+    .getByRole("textbox", { name: "Decision", exact: true })
     .fill("The initial storage choice remains appropriate.");
   await page.getByRole("button", { name: "Save record", exact: true }).click();
-  await page.getByRole("button", { name: /Keep SQLite after review/ }).click();
+  await page
+    .getByRole("region", { name: "Records" })
+    .getByRole("button", { name: /Keep SQLite after review/ })
+    .click();
   await page.getByText("Link another record", { exact: true }).click();
-  await page.getByLabel("Find related record", { exact: true }).fill("SQLite");
+  await page
+    .getByRole("textbox", { name: "Find related record", exact: true })
+    .fill("SQLite");
   await page.getByRole("button", { name: "Find records", exact: true }).click();
   await page
-    .getByLabel("Related record", { exact: true })
-    .selectOption({ label: "Start with SQLite" });
+    .getByRole("combobox", { name: "Related record", exact: true })
+    .click();
   await page
-    .getByLabel("Relationship type", { exact: true })
-    .selectOption("refines");
+    .getByRole("option", { name: "Start with SQLite", exact: true })
+    .click();
   await page
-    .getByLabel("Relationship note", { exact: true })
+    .getByRole("combobox", { name: "Relationship type", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Refines", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Relationship note", exact: true })
     .fill("Review confirmed the original rationale.");
   await page
     .getByRole("button", { name: "Add relationship", exact: true })
@@ -344,10 +384,13 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
     .getByRole("button", { name: "Import & export", exact: true })
     .click();
   await page
-    .getByLabel("Import into project", { exact: true })
-    .selectOption({ label: "Scratchpad" });
+    .getByRole("combobox", { name: "Import into project", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Scratchpad", exact: true }).click();
   await page
-    .getByLabel("Import JSONL decision log", { exact: true })
+    .locator("pl-file-input")
+    .filter({ hasText: "Import JSONL decision log" })
+    .locator("input[type=file]")
     .setInputFiles({
       name: "synthetic-paused-project.jsonl",
       mimeType: "application/x-ndjson",
@@ -355,7 +398,9 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
         resolve(root, "tests/fixtures/synthetic-paused-project.jsonl"),
       ),
     });
-  await expect(page.getByRole("status")).toContainText("Imported 1");
+  await expect(
+    page.getByRole("status").filter({ hasText: "Imported" }),
+  ).toContainText("Imported 1");
   await page.getByRole("button", { name: "Projects", exact: true }).click();
   await page
     .getByRole("button", { name: "Show project context", exact: true })
@@ -388,7 +433,7 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   ).toBeVisible();
   await page.getByRole("button", { name: "Projects", exact: true }).click();
   await page
-    .getByLabel("Project name", { exact: true })
+    .getByRole("textbox", { name: "Project name", exact: true })
     .fill("UX second project");
   await page
     .getByRole("button", { name: "Create project", exact: true })
@@ -402,23 +447,35 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   await second
     .getByRole("button", { name: "Open memory", exact: true })
     .click();
-  await expect(page.getByLabel("Project", { exact: true })).not.toHaveValue("");
+  await expect(
+    page.locator("pl-select").filter({
+      has: page.locator('[slot="label"]', { hasText: /^Project$/ }),
+    }),
+  ).not.toHaveJSProperty("value", " ");
   const projectScope = await page
-    .getByLabel("Project", { exact: true })
-    .inputValue();
+    .locator("pl-select")
+    .filter({ has: page.locator('[slot="label"]', { hasText: /^Project$/ }) })
+    .evaluate((control) => (control as HTMLElement & { value: string }).value);
   await expect(page).toHaveURL(/projectId=/);
   await page.reload();
-  await expect(page.getByLabel("Project", { exact: true })).toHaveValue(
-    projectScope,
-  );
+  await expect(
+    page.locator("pl-select").filter({
+      has: page.locator('[slot="label"]', { hasText: /^Project$/ }),
+    }),
+  ).toHaveJSProperty("value", projectScope);
   await page.getByRole("button", { name: "New record", exact: true }).click();
   await expect(
-    page.getByRole("dialog").getByLabel("Project", { exact: true }),
-  ).toHaveValue(projectScope);
+    page
+      .locator("pl-dialog")
+      .locator("pl-select")
+      .filter({
+        has: page.locator('[slot="label"]', { hasText: /^Project$/ }),
+      }),
+  ).toHaveJSProperty("value", projectScope);
   await expect
     .poll(() =>
       page.evaluate(() =>
-        document.querySelector("dialog")?.contains(document.activeElement),
+        document.querySelector("pl-dialog")?.contains(document.activeElement),
       ),
     )
     .toBe(true);
@@ -426,7 +483,7 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   await expect
     .poll(() =>
       page.evaluate(() =>
-        document.querySelector("dialog")?.contains(document.activeElement),
+        document.querySelector("pl-dialog")?.contains(document.activeElement),
       ),
     )
     .toBe(true);
@@ -461,7 +518,10 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   expect(longRecord).toBe(true);
   await page.reload();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("button", { name: /UX fixture 30/ }).click();
+  await page
+    .getByRole("region", { name: "Records" })
+    .getByRole("button", { name: /UX fixture 30/ })
+    .click();
   await expect(page).toHaveURL(/recordId=/);
   await expect(
     page.getByRole("heading", { name: "UX fixture 30", exact: true }),
@@ -488,9 +548,11 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   await page
     .getByRole("button", { name: "Back to results", exact: true })
     .click();
-  await expect(page.getByLabel("Project", { exact: true })).toHaveValue(
-    projectScope,
-  );
+  await expect(
+    page.locator("pl-select").filter({
+      has: page.locator('[slot="label"]', { hasText: /^Project$/ }),
+    }),
+  ).toHaveJSProperty("value", projectScope);
   await page.goBack();
   await expect(page).toHaveURL(recordUrl);
   await expect(
@@ -498,7 +560,7 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   ).toBeInViewport();
   await page.goForward();
   await page
-    .getByLabel("Search your memory", { exact: true })
+    .getByRole("textbox", { name: "Search your memory", exact: true })
     .fill("zzzz-no-match");
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(
@@ -507,9 +569,13 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   await page
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
-  await expect(page.getByLabel("Project", { exact: true })).toHaveValue("");
   await expect(
-    page.getByLabel("Search your memory", { exact: true }),
+    page.locator("pl-select").filter({
+      has: page.locator('[slot="label"]', { hasText: /^Project$/ }),
+    }),
+  ).toHaveJSProperty("value", " ");
+  await expect(
+    page.getByRole("textbox", { name: "Search your memory", exact: true }),
   ).toHaveValue("");
   await page.setViewportSize({ width: 1440, height: 1000 });
 
@@ -520,7 +586,7 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
     .getByRole("button", { name: "Access & keys", exact: true })
     .click();
   await page
-    .getByLabel("Public key", { exact: true })
+    .getByRole("textbox", { name: "Public key", exact: true })
     .fill(readFileSync(`${key}.pub`, "utf8"));
   const challengeResponse = page.waitForResponse((r) =>
     r.url().endsWith("/auth/credentials/challenge"),
@@ -543,7 +609,7 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
     },
   );
   await page
-    .getByLabel("Armored SSH signature", { exact: true })
+    .getByRole("textbox", { name: "Armored SSH signature", exact: true })
     .fill(signature);
   await page
     .getByRole("button", { name: "Verify and enroll key", exact: true })
@@ -681,9 +747,14 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   // The restored copy must retain more than raw captures: browser sessions,
   // curated metadata, revisions, evidence, relationships, imports and settings.
   await page.getByRole("button", { name: "Memory", exact: true }).click();
-  await page.getByLabel("Search your memory", { exact: true }).fill("SQLite");
+  await page
+    .getByRole("textbox", { name: "Search your memory", exact: true })
+    .fill("SQLite");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await page.getByRole("button", { name: /SQLite keeps setup simple/ }).click();
+  await page
+    .getByRole("region", { name: "Records" })
+    .getByRole("button", { name: /SQLite keeps setup simple/ })
+    .click();
   await expect(
     page.getByRole("heading", {
       name: "SQLite keeps setup simple",
@@ -701,20 +772,24 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
   });
   await restoredProject.getByText("Project settings", { exact: true }).click();
   await expect(
-    restoredProject.getByLabel("Allow repository mirroring", { exact: true }),
+    restoredProject.getByRole("checkbox", {
+      name: "Allow repository mirroring",
+      exact: true,
+    }),
   ).toBeChecked();
   await expect(
-    restoredProject.getByLabel("Include in cross-project analysis", {
+    restoredProject.getByRole("checkbox", {
+      name: "Include in cross-project analysis",
       exact: true,
     }),
   ).not.toBeChecked();
   await expect(
     restoredProject
       .getByRole("group", { name: "Record types to mirror", exact: true })
-      .getByLabel("Finding", { exact: true }),
+      .getByRole("checkbox", { name: "Finding", exact: true }),
   ).toBeChecked();
   await restoredProject
-    .getByRole("dialog")
+    .locator("pl-dialog")
     .getByRole("button", { name: "Close", exact: true })
     .click();
   await restoredProject

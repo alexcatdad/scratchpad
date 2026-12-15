@@ -197,8 +197,15 @@ for (const engine of ["sqlite", "postgres"] as const) {
         },
       });
       await page.goto(origin);
-      await expect(page.getByLabel("Setup or recovery token")).toBeVisible();
-      await page.getByLabel("Setup or recovery token").fill(token);
+      await expect(
+        page.getByRole("textbox", {
+          name: "Setup or recovery token",
+          exact: false,
+        }),
+      ).toBeVisible();
+      await page
+        .getByRole("textbox", { name: "Setup or recovery token", exact: false })
+        .fill(token);
       await page
         .getByRole("button", { name: "Register passkey", exact: true })
         .click();
@@ -207,7 +214,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
       ).toBeVisible();
       await page.getByRole("button", { name: "Projects", exact: true }).click();
       await page
-        .getByLabel("Project name", { exact: true })
+        .getByRole("textbox", { name: "Project name", exact: true })
         .fill("Go dashboard project");
       await page
         .getByRole("button", { name: "Create project", exact: true })
@@ -220,12 +227,23 @@ for (const engine of ["sqlite", "postgres"] as const) {
       ).toBeVisible();
       await page.getByText("Project settings", { exact: true }).click();
       await page
-        .getByLabel("Allow repository mirroring", { exact: true })
+        .getByRole("checkbox", {
+          name: "Allow repository mirroring",
+          exact: true,
+        })
         .check();
       await page
-        .getByLabel("Allow AI processing for this project", { exact: true })
+        .getByRole("checkbox", {
+          name: "Allow AI processing for this project",
+          exact: true,
+        })
         .check();
-      await page.getByLabel("Collect agent activity for this project").check();
+      await page
+        .getByRole("checkbox", {
+          name: "Collect agent activity for this project",
+          exact: false,
+        })
+        .check();
       const savedProject = page.waitForResponse(
         (response) =>
           response.url().endsWith("/settings") &&
@@ -239,17 +257,27 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await page.getByRole("button", { name: "Projects", exact: true }).click();
       await page.getByText("Project settings", { exact: true }).click();
       await expect(
-        page.getByLabel("Allow repository mirroring", { exact: true }),
+        page.getByRole("checkbox", {
+          name: "Allow repository mirroring",
+          exact: true,
+        }),
       ).toBeChecked();
       await page.getByRole("dialog").press("Escape");
       await page.getByRole("button", { name: "Work", exact: true }).click();
       await page
-        .getByLabel("Project", { exact: true })
-        .selectOption({ label: "Go dashboard project" });
+        .getByRole("combobox", { name: "Project", exact: true })
+        .click();
+      await page
+        .getByRole("option", { name: "Go dashboard project", exact: true })
+        .click();
       await expect(page.getByText("Recent agent activity (0)")).toBeVisible();
       await page.getByRole("button", { name: "New task" }).click();
-      await page.getByLabel("Task", { exact: true }).fill("Verify handoff");
-      await page.getByLabel("Assigned to").fill("Test agent");
+      await page
+        .getByRole("textbox", { name: "Task", exact: true })
+        .fill("Verify handoff");
+      await page
+        .getByRole("textbox", { name: "Assigned to", exact: false })
+        .fill("Test agent");
       const creation = page.waitForRequest(
         (r) => r.method() === "POST" && r.url().endsWith("/api/v1/work"),
       );
@@ -257,23 +285,28 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await expect(
         page.getByRole("heading", { name: "Verify handoff" }),
       ).toBeVisible();
-      await expect(page.getByLabel("Show work")).toHaveValue("open");
+      await expect(
+        page.getByRole("combobox", { name: "Show work", exact: false }),
+      ).toContainText("Open work");
       const other = await page.context().newPage();
       await other.goto(origin);
       await other.getByRole("button", { name: "Work", exact: true }).click();
       await other.getByRole("button", { name: "Update", exact: true }).click();
-      await other.getByLabel("Assigned to").fill("Second agent");
+      await other
+        .getByRole("textbox", { name: "Assigned to", exact: false })
+        .fill("Second agent");
       await other
         .getByRole("textbox", { name: "Progress", exact: true })
         .fill("Review complete");
       await page.getByRole("button", { name: "Update", exact: true }).click();
+      await page.getByRole("combobox", { name: "Status", exact: true }).click();
+      await page.getByRole("option", { name: "Done", exact: true }).click();
       await page
-        .getByRole("combobox", { name: "Status", exact: true })
-        .selectOption("done");
-      await page
-        .getByLabel("Verification", { exact: true })
+        .getByRole("textbox", { name: "Verification", exact: true })
         .fill("Synthetic check passed");
-      await page.getByLabel("Assigned to").fill("Operator");
+      await page
+        .getByRole("textbox", { name: "Assigned to", exact: false })
+        .fill("Operator");
       // Force a real idempotency collision without advancing the task version.
       const usedId = (await creation).postDataJSON().requestId;
       let rejectedId = "";
@@ -292,7 +325,9 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await expect(
         page.getByText("The request identity has already been used."),
       ).toBeVisible();
-      await expect(page.getByLabel("Assigned to")).toHaveValue("Operator");
+      await expect(
+        page.getByRole("textbox", { name: "Assigned to", exact: false }),
+      ).toHaveValue("Operator");
       await expect(page.getByText(/Another edit was saved/)).toHaveCount(0);
       await other.getByRole("button", { name: "Save task" }).click();
       await expect(
@@ -315,7 +350,9 @@ for (const engine of ["sqlite", "postgres"] as const) {
         page.getByRole("textbox", { name: "Verification", exact: true }),
       ).toHaveValue("Synthetic check passed");
       await page.getByRole("button", { name: "Use latest" }).click();
-      await expect(page.getByLabel("Assigned to")).toHaveValue("Second agent");
+      await expect(
+        page.getByRole("textbox", { name: "Assigned to", exact: false }),
+      ).toHaveValue("Second agent");
       await other.getByRole("button", { name: "Update", exact: true }).click();
       await other
         .getByRole("textbox", { name: "Verification", exact: true })
@@ -348,15 +385,25 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await expect(
         page.getByText("Saved · Verify handoff · Done"),
       ).toBeVisible();
-      await expect(page.getByLabel("Show work")).toHaveValue("open");
+      await expect(
+        page.getByRole("combobox", { name: "Show work", exact: false }),
+      ).toContainText("Open work");
       await expect(
         page.getByRole("heading", { name: "No matching work" }),
       ).toBeVisible();
-      await page.getByLabel("Show work").selectOption("done");
+      await page
+        .getByRole("combobox", { name: "Show work", exact: false })
+        .click();
+      await page.getByRole("option", { name: "Done", exact: true }).click();
       await expect(page.getByText("Second agent")).toBeVisible();
       await expect(page.getByText("Review complete")).toBeVisible();
       await expect(page.getByText("Synthetic check passed")).toBeVisible();
-      await page.getByLabel("Show work").selectOption("history");
+      await page
+        .getByRole("combobox", { name: "Show work", exact: false })
+        .click();
+      await page
+        .getByRole("option", { name: "Activity history", exact: true })
+        .click();
       await expect(
         page.getByRole("heading", { name: "Verify handoff" }),
       ).toHaveCount(4);
@@ -364,12 +411,13 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await page
         .getByRole("button", { name: "New record", exact: true })
         .click();
-      await page.getByLabel("Type", { exact: true }).selectOption("finding");
+      await page.getByRole("combobox", { name: "Type", exact: true }).click();
+      await page.getByRole("option", { name: "Finding", exact: true }).click();
       await page
-        .getByLabel("Title", { exact: true })
+        .getByRole("textbox", { name: "Title", exact: true })
         .fill("Go dashboard evidence");
       await page
-        .getByLabel("Finding", { exact: true })
+        .getByRole("textbox", { name: "Finding", exact: true })
         .fill("The retained dashboard uses the authoritative Go API.");
       const savedRecord = page.waitForResponse(
         (response) =>
@@ -397,7 +445,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
         ),
       ).toBeVisible();
       await page
-        .getByLabel("Owner display name", { exact: true })
+        .getByRole("textbox", { name: "Owner display name", exact: true })
         .fill("Dashboard test owner");
       await page
         .getByRole("button", { name: "Save profile", exact: true })
@@ -430,7 +478,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
         }),
       });
       await enrollment
-        .getByLabel("Public key", { exact: true })
+        .getByRole("textbox", { name: "Public key", exact: true })
         .fill(publicKey);
       await enrollment
         .getByRole("button", {
@@ -457,7 +505,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
         },
       );
       await enrollment
-        .getByLabel("Armored SSH signature", { exact: true })
+        .getByRole("textbox", { name: "Armored SSH signature", exact: true })
         .fill(enrollmentSignature);
       await enrollment
         .getByRole("button", { name: "Verify and enroll key", exact: true })
@@ -538,22 +586,32 @@ for (const engine of ["sqlite", "postgres"] as const) {
         name: "AI provider settings",
         exact: true,
       });
-      await ai.getByLabel("Enable AI processing", { exact: true }).check();
       await ai
-        .getByLabel("OpenAI-compatible base URL", { exact: false })
+        .getByRole("checkbox", { name: "Enable AI processing", exact: true })
+        .check();
+      await ai
+        .getByRole("textbox", {
+          name: "OpenAI-compatible base URL",
+          exact: false,
+        })
         .fill(`http://127.0.0.1:${providerAddress.port}/v1`);
       await ai
-        .getByLabel("LLM model", { exact: true })
+        .getByRole("textbox", { name: "LLM model", exact: true })
         .fill("synthetic-completion");
       await ai
-        .getByLabel("Embedding model", { exact: true })
+        .getByRole("textbox", { name: "Embedding model", exact: true })
         .fill("synthetic-embedding");
-      await ai.getByLabel("Embedding dimensions", { exact: true }).fill("2");
       await ai
-        .getByLabel("Analysis interval (minutes)", { exact: false })
+        .getByRole("spinbutton", { name: "Embedding dimensions", exact: true })
+        .fill("2");
+      await ai
+        .getByRole("spinbutton", {
+          name: "Analysis interval (minutes)",
+          exact: false,
+        })
         .fill("0");
       await ai
-        .getByLabel("Provider API key", { exact: false })
+        .getByRole("textbox", { name: "Provider API key", exact: false })
         .fill("synthetic-dashboard-provider-token");
       await ai
         .getByRole("button", { name: "Save AI settings", exact: true })
@@ -565,7 +623,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
         ),
       ).toBeVisible();
       await expect(
-        ai.getByLabel("Provider API key", { exact: false }),
+        ai.getByRole("textbox", { name: "Provider API key", exact: false }),
       ).toHaveValue("");
       await expect(
         ai.getByPlaceholder("Key stored; leave blank to keep", { exact: true }),
@@ -584,8 +642,11 @@ for (const engine of ["sqlite", "postgres"] as const) {
       analysisSourceId = capturedRecord.record.id;
       await page.getByRole("button", { name: "Insights", exact: true }).click();
       await page
-        .getByLabel("Insight project", { exact: false })
-        .selectOption({ label: "Go dashboard project" });
+        .getByRole("combobox", { name: "Insight project", exact: false })
+        .click();
+      await page
+        .getByRole("option", { name: "Go dashboard project", exact: true })
+        .click();
       await page
         .getByRole("button", { name: "Analyze memory", exact: true })
         .click();
@@ -623,8 +684,11 @@ for (const engine of ["sqlite", "postgres"] as const) {
       ).toBeVisible();
       await page.getByRole("button", { name: "Insights", exact: true }).click();
       await page
-        .getByLabel("Insight project", { exact: false })
-        .selectOption({ label: "Go dashboard project" });
+        .getByRole("combobox", { name: "Insight project", exact: false })
+        .click();
+      await page
+        .getByRole("option", { name: "Go dashboard project", exact: true })
+        .click();
       rejectableAnalysis = true;
       await page
         .getByRole("button", { name: "Analyze memory", exact: true })
@@ -645,8 +709,11 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await page.reload();
       await page.getByRole("button", { name: "Insights", exact: true }).click();
       await page
-        .getByLabel("Insight project", { exact: false })
-        .selectOption({ label: "Go dashboard project" });
+        .getByRole("combobox", { name: "Insight project", exact: false })
+        .click();
+      await page
+        .getByRole("option", { name: "Go dashboard project", exact: true })
+        .click();
       await expect(
         rejectedSuggestion.getByText("Rejected", { exact: true }),
       ).toBeVisible();
@@ -692,7 +759,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
         .getByRole("button", { name: "Meaning search", exact: true })
         .click();
       await page
-        .getByLabel("Meaning to search for", { exact: true })
+        .getByRole("textbox", { name: "Meaning to search for", exact: true })
         .fill("Which finding preserves authoritative project memory?");
       await page
         .getByRole("button", { name: "Search by meaning", exact: true })
@@ -743,7 +810,10 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await page.getByRole("button", { name: "Projects", exact: true }).click();
       await page.getByText("Project settings", { exact: true }).click();
       await page
-        .getByLabel("Allow AI processing for this project", { exact: true })
+        .getByRole("checkbox", {
+          name: "Allow AI processing for this project",
+          exact: true,
+        })
         .uncheck();
       const disabledSettings = page.waitForResponse(
         (response) =>
@@ -765,8 +835,11 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await (await disabledProjects).finished();
       await page.getByRole("button", { name: "Insights", exact: true }).click();
       await page
-        .getByLabel("Insight project", { exact: false })
-        .selectOption({ label: "Go dashboard project" });
+        .getByRole("combobox", { name: "Insight project", exact: false })
+        .click();
+      await page
+        .getByRole("option", { name: "Go dashboard project", exact: true })
+        .click();
       await expect(suggestion).toHaveCount(0);
       await expect(rejectedSuggestion).toHaveCount(0);
       await expect(document).toHaveCount(0);
@@ -782,7 +855,10 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await page.getByRole("button", { name: "Projects", exact: true }).click();
       await page.getByText("Project settings", { exact: true }).click();
       await page
-        .getByLabel("Allow AI processing for this project", { exact: true })
+        .getByRole("checkbox", {
+          name: "Allow AI processing for this project",
+          exact: true,
+        })
         .check();
       const enabledSettings = page.waitForResponse(
         (response) =>
@@ -804,8 +880,11 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await (await enabledProjects).finished();
       await page.getByRole("button", { name: "Insights", exact: true }).click();
       await page
-        .getByLabel("Insight project", { exact: false })
-        .selectOption({ label: "Go dashboard project" });
+        .getByRole("combobox", { name: "Insight project", exact: false })
+        .click();
+      await page
+        .getByRole("option", { name: "Go dashboard project", exact: true })
+        .click();
       await expect(
         page.getByRole("button", { name: "Analyze memory", exact: true }),
       ).toBeEnabled();
@@ -861,7 +940,9 @@ for (const engine of ["sqlite", "postgres"] as const) {
         .getByRole("button", { name: "Import & export", exact: true })
         .click();
       await page
-        .getByLabel("Import Scratchpad export", { exact: true })
+        .locator("pl-file-input")
+        .filter({ hasText: "Import Scratchpad export" })
+        .locator("input[type=file]")
         .setInputFiles({
           name: "synthetic-export.json",
           mimeType: "application/json",
@@ -871,7 +952,9 @@ for (const engine of ["sqlite", "postgres"] as const) {
         page.getByText(/Imported 0 items; skipped \d+\./),
       ).toBeVisible();
       await page
-        .getByLabel("Import JSONL decision log", { exact: true })
+        .locator("pl-file-input")
+        .filter({ hasText: "Import JSONL decision log" })
+        .locator("input[type=file]")
         .setInputFiles({
           name: "synthetic-history.jsonl",
           mimeType: "application/x-ndjson",
@@ -905,7 +988,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await page.reload();
       await page.getByRole("button", { name: "Settings", exact: true }).click();
       await expect(
-        page.getByLabel("Owner display name", { exact: true }),
+        page.getByRole("textbox", { name: "Owner display name", exact: true }),
       ).toHaveValue("Dashboard test owner");
       await page
         .getByRole("button", { name: "AI provider", exact: true })

@@ -199,7 +199,11 @@ test.describe("real local Qwen processing", () => {
       },
     });
     await page.goto(origin);
-    await page.getByLabel("Setup or recovery token").fill(setupToken());
+    await page
+      .locator("pl-input")
+      .filter({ hasText: "Setup or recovery token" })
+      .locator("input")
+      .fill(setupToken());
     await page
       .getByRole("button", { name: "Register passkey", exact: true })
       .click();
@@ -312,8 +316,14 @@ test.describe("real local Qwen processing", () => {
     await page.reload();
     await page.getByRole("button", { name: "Insights", exact: true }).click();
     await page
-      .getByLabel("Insight project", { exact: false })
-      .selectOption(project.id);
+      .getByRole("combobox", { name: "Insight project", exact: true })
+      .click();
+    await page
+      .getByRole("option", {
+        name: "Synthetic Lantern Cache (real model validation)",
+        exact: true,
+      })
+      .click();
     const { job: embedding } = await request<{ job: Job }>(
       page,
       "/ai/jobs",

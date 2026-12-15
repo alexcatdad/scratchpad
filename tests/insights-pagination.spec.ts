@@ -37,6 +37,7 @@ test("suggestion pages replace history, reset scope and preserve legacy response
           settings: { aiProcessing: true, crossProjectAnalysis: true },
         })),
       };
+    else if (url.pathname.endsWith("/work")) body = { items: [] };
     else if (url.pathname.endsWith("/records"))
       body = { records: [], nextCursor: null };
     else if (url.pathname.endsWith("/ai/jobs"))
@@ -114,10 +115,16 @@ test("suggestion pages replace history, reset scope and preserve legacy response
     .getByRole("button", { name: "Older suggestions", exact: true })
     .click();
   await expect(suggestions).toContainText("Older suggestion");
-  await page.getByLabel("Insight project").selectOption("proj_beta");
+  await page
+    .getByRole("combobox", { name: "Insight project", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Beta", exact: true }).click();
   await expect(suggestions).toContainText("Beta suggestion");
   // Selecting the current scope must preserve its already loaded artifacts.
-  await page.getByLabel("Insight project").selectOption("proj_beta");
+  await page
+    .getByRole("combobox", { name: "Insight project", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Beta", exact: true }).click();
   await expect(suggestions).toContainText("Beta suggestion");
   await expect(suggestions).not.toContainText("Older suggestion");
   await expect(
@@ -131,7 +138,10 @@ test("suggestion pages replace history, reset scope and preserve legacy response
       ),
     )
     .toBe(true);
-  await page.getByLabel("Insight project").selectOption("proj_alpha");
+  await page
+    .getByRole("combobox", { name: "Insight project", exact: true })
+    .click();
+  await page.getByRole("option", { name: "Alpha", exact: true }).click();
   await expect(suggestions).toContainText("Legacy suggestion");
   await expect(
     page.getByRole("button", { name: "Older suggestions", exact: true }),
@@ -139,7 +149,12 @@ test("suggestion pages replace history, reset scope and preserve legacy response
   await expect(
     page.getByRole("button", { name: "Latest suggestions", exact: true }),
   ).toHaveCount(0);
-  await page.getByLabel("Insight project").selectOption("");
+  await page
+    .getByRole("combobox", { name: "Insight project", exact: true })
+    .click();
+  await page
+    .getByRole("option", { name: "Across participating projects", exact: true })
+    .click();
   await expect(suggestions).toContainText("Recent suggestion");
   await page.setViewportSize({ width: 390, height: 844 });
   await suggestions.scrollIntoViewIfNeeded();
@@ -162,24 +177,26 @@ test("legacy job responses still poll visible active work without page controls"
       ? { initialized: true, authenticated: true, githubConfigured: false }
       : path.endsWith("/projects")
         ? { projects: [] }
-        : path.endsWith("/records")
-          ? { records: [], nextCursor: null }
-          : path.endsWith("/suggestions")
-            ? { suggestions: [] }
-            : path.endsWith("/ai/jobs")
-              ? {
-                  jobs: [
-                    {
-                      id: "legacy_job",
-                      type: "embed",
-                      status: "queued",
-                      version: 1,
-                      attempts: 0,
-                      createdAt: "2026-10-01T00:00:00Z",
-                    },
-                  ],
-                }
-              : {};
+        : path.endsWith("/work")
+          ? { items: [] }
+          : path.endsWith("/records")
+            ? { records: [], nextCursor: null }
+            : path.endsWith("/suggestions")
+              ? { suggestions: [] }
+              : path.endsWith("/ai/jobs")
+                ? {
+                    jobs: [
+                      {
+                        id: "legacy_job",
+                        type: "embed",
+                        status: "queued",
+                        version: 1,
+                        attempts: 0,
+                        createdAt: "2026-10-01T00:00:00Z",
+                      },
+                    ],
+                  }
+                : {};
     if (path.endsWith("/ai/jobs")) jobRequests++;
     await route.fulfill({
       status: 200,
@@ -221,6 +238,7 @@ test("job pages replace history and keep polling active work outside the page", 
         githubConfigured: false,
       };
     else if (url.pathname.endsWith("/projects")) body = { projects: [] };
+    else if (url.pathname.endsWith("/work")) body = { items: [] };
     else if (url.pathname.endsWith("/records"))
       body = { records: [], nextCursor: null };
     else if (url.pathname.endsWith("/suggestions")) body = { suggestions: [] };

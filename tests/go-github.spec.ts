@@ -235,7 +235,7 @@ for (const engine of ["sqlite", "postgres"] as const) {
       );
       await page.goto(origin);
       await page
-        .getByLabel("Setup or recovery token", { exact: false })
+        .getByRole("textbox", { name: "Setup or recovery token", exact: false })
         .fill(token ?? "");
       await page
         .getByRole("button", { name: "Sign in with GitHub", exact: true })
