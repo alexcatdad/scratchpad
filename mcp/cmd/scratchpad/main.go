@@ -32,6 +32,10 @@ var version = "dev"
 const usage = `Usage:
   scratchpad <tool> [-f key=value]... [-F key=json]... [--input <file>|-] [--text]
   scratchpad tools [<tool>]       List tools, or show one tool's input schema
+  scratchpad queue [list [state [cursor]]]  Show local receipt metadata
+  scratchpad queue projects
+  scratchpad queue assign <receipt-id> <project-id>
+  scratchpad queue discard <receipt-id> --confirm
   scratchpad status               Show the capture service status and connection
   scratchpad connect --server <https-origin> [--public-key <file.pub>] [--agent-socket <path>]
                                   Connect the capture service to a server
@@ -116,6 +120,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	case "--version", "version":
 		fmt.Fprintf(stdout, "scratchpad %s\n", version)
 		return 0
+	case "queue":
+		return runQueue(ctx, args[1:], stdout, stderr)
 	case "status":
 		return printStatus(ctx, localcapture.NewClient(os.Getenv("SCRATCHPAD_SERVICE_SOCKET")), stdout, stderr)
 	case "connect":
@@ -285,4 +291,55 @@ func writeJSON(stdout, stderr io.Writer, value any) int {
 		return 1
 	}
 	return 0
+}
+
+func runQueue(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		args = []string{"list"}
+	}
+	client := localcapture.NewClient(os.Getenv("SCRATCHPAD_SERVICE_SOCKET"))
+	var action func() (any, error)
+	switch {
+	case args[0] == "list" && len(args) <= 3:
+		q := localcapture.ListReceiptsRequest{Limit: 25}
+		if len(args) >= 2 && args[1] != "all" {
+			q.State = localcapture.ReceiptState(args[1])
+		}
+		if len(args) == 3 {
+			q.Cursor = args[2]
+		}
+		action = func() (any, error) {
+			page, err := client.ListReceipts(ctx, q)
+			for i := range page.Receipts {
+				page.Receipts[i].Content = nil
+				page.Receipts[i].WorkDraft = nil
+			}
+			return page, err
+		}
+	case args[0] == "projects" && len(args) == 1:
+		action = func() (any, error) { return client.ListProjects(ctx) }
+	case args[0] == "assign" && len(args) == 3 && args[1] != "" && args[2] != "":
+		action = func() (any, error) {
+			return client.SelectProject(ctx, localcapture.SelectProjectRequest{ReceiptID: args[1], ProjectID: args[2]})
+		}
+	case args[0] == "discard" && len(args) == 3 && args[1] != "" && args[2] == "--confirm":
+		action = func() (any, error) { return client.DiscardReceipt(ctx, args[1]) }
+	default:
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	if err := requireService(ctx, client); err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	result, err := action()
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 1
+	}
+	if receipt, ok := result.(localcapture.Receipt); ok {
+		receipt.Content, receipt.WorkDraft = nil, nil
+		result = receipt
+	}
+	return writeJSON(stdout, stderr, result)
 }

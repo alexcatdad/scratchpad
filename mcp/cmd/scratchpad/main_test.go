@@ -226,3 +226,12 @@ func TestActivationNeverForcesRestartOrClearsManualStop(t *testing.T) {
 		}
 	}
 }
+
+func TestQueueRejectsIncompleteActions(t *testing.T) {
+	for _, args := range [][]string{{"discard", "id"}, {"discard", "id", "--yes"}, {"assign", "id"}, {"unknown"}} {
+		var out, diagnostics bytes.Buffer
+		if code := run(t.Context(), append([]string{"queue"}, args...), nil, &out, &diagnostics, nil); code != 2 || out.Len() != 0 {
+			t.Fatalf("%v returned %d", args, code)
+		}
+	}
+}

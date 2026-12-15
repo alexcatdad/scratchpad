@@ -1816,7 +1816,7 @@ func TestPauseStopExplicitStartAndDiscardControls(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "queue.sqlite")
 	keys := &testKeys{}
 	adapter := &testAdapter{identity: testIdentity()}
-	r, _ := testRuntime(t, path, keys, adapter)
+	r, _ := testDeferredRuntime(t, path, keys, adapter)
 	if err := r.PauseDelivery(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -1826,8 +1826,8 @@ func TestPauseStopExplicitStartAndDiscardControls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if adapter.calls.Load() != 0 {
-		t.Fatal("Pause did not suppress delivery")
+	if progressed, err := r.processOne(t.Context()); err != nil || progressed || adapter.calls.Load() != 0 {
+		t.Fatalf("paused delivery progressed=%v err=%v", progressed, err)
 	}
 	discarded, err := r.DiscardReceipt(context.Background(), out.Receipt.ReceiptID)
 	if err != nil {
