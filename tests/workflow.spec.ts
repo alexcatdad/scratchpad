@@ -263,6 +263,16 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page.getByRole("button", { name: "More navigation options" }).click();
+  await expect(
+    page.getByRole("button", { name: "Sign out", exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Done, hide additional navigation" })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Sign out", exact: true }),
+  ).toBeHidden();
   await page.screenshot({
     path: "test-results/dashboard-mobile.png",
     fullPage: true,

@@ -52,6 +52,7 @@ function Dashboard() {
   const [records, setRecords] = useState<MemoryRecord[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [detailError, setDetailError] = useState("");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [capture, setCapture] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -213,17 +214,32 @@ function Dashboard() {
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
-      <aside className="sidebar">
+      <aside className="sidebar" data-expanded={menuOpen}>
         <a href="/" className="wordmark">
           <Mark />
           Scratchpad
         </a>
-        <nav aria-label="Main navigation">
+        <pl-button
+          className="mobile-menu"
+          size="sm"
+          aria-label={
+            menuOpen
+              ? "Done, hide additional navigation"
+              : "More navigation options"
+          }
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          {menuOpen ? "Done" : "More"}
+        </pl-button>
+        <nav className="destinations" aria-label="Main navigation">
           {views.map((name) => (
             <pl-sidebar-item
               key={name}
               selected={tab === name}
-              onClick={() => changeTab(name)}
+              onClick={() => {
+                setMenuOpen(false);
+                changeTab(name);
+              }}
             >
               <span slot="icon">
                 <NavIcon name={name} />
@@ -242,11 +258,12 @@ function Dashboard() {
                   (tab === "Work" || tab === "Memory") &&
                   search.projectId === project.id
                 }
-                onClick={() =>
+                onClick={() => {
+                  setMenuOpen(false);
                   tab === "Work"
                     ? update({ projectId: project.id })
-                    : applyFilters({ projectId: project.id })
-                }
+                    : applyFilters({ projectId: project.id });
+                }}
               >
                 <span slot="icon" aria-hidden="true">
                   #
@@ -302,9 +319,14 @@ function Dashboard() {
                 type="button"
                 onClick={() => update({ recordId: undefined })}
               >
-                Back to {tab === "Memory" ? "results" : tab.toLowerCase()}
+                <span aria-hidden="true">← </span>Back to{" "}
+                {tab === "Memory" ? "results" : tab.toLowerCase()}
               </pl-button>
-              <pl-button type="button" onClick={() => setCapture(true)}>
+              <pl-button
+                variant="primary"
+                type="button"
+                onClick={() => setCapture(true)}
+              >
                 New record
               </pl-button>
             </div>
@@ -323,7 +345,6 @@ function Dashboard() {
                   projects.find((p) => p.id === detail.record.projectId)?.name
                 }
                 onNavigate={inspect}
-                onClose={() => update({ recordId: undefined })}
                 onChanged={() => {
                   void loadDetail();
                   void loadRecords();
@@ -442,7 +463,11 @@ function Dashboard() {
                   </pl-button>
                 </div>
               )}
-              <section aria-label="Records" aria-busy={loading}>
+              <section
+                className="records"
+                aria-label="Records"
+                aria-busy={loading}
+              >
                 {records.map((record) => (
                   <button
                     key={record.id}

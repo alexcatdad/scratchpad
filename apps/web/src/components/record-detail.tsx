@@ -66,13 +66,11 @@ function Json({ value }: { value: unknown }) {
 export function RecordDetail({
   detail,
   projectName,
-  onClose,
   onChanged,
   onNavigate,
 }: {
   detail: Detail;
   projectName?: string;
-  onClose: () => void;
   onChanged: () => void;
   onNavigate: (id: string) => void;
 }) {
@@ -102,19 +100,11 @@ export function RecordDetail({
   }
   return (
     <aside className="detail" aria-label="Record detail">
-      <pl-button className="close-detail" type="button" onClick={onClose}>
-        Close
-      </pl-button>
-      <pl-badge>{label(record.type)}</pl-badge>
-      <h2 ref={heading} tabIndex={-1}>
-        {metadata.displayTitle || record.title}
-      </h2>
-      <p className="quiet">
-        {projectName ?? "Project"} ·{" "}
-        {new Date(record.recordedAt).toLocaleString("en")}
-      </p>
-      <div className="action-row">
+      <div className="record-heading">
+        <pl-badge>{label(record.type)}</pl-badge>
         <pl-button
+          size="sm"
+          variant="ghost"
           type="button"
           onClick={() => {
             void navigator.clipboard
@@ -129,6 +119,18 @@ export function RecordDetail({
         >
           {copied ? "Link copied" : "Copy link"}
         </pl-button>
+      </div>
+      <h2 ref={heading} tabIndex={-1}>
+        {metadata.displayTitle || record.title}
+      </h2>
+      <p className="quiet">
+        {projectName ?? "Project"} ·{" "}
+        {new Date(record.recordedAt).toLocaleString(undefined, {
+          dateStyle: "medium",
+          timeStyle: "short",
+        })}
+      </p>
+      <div className="action-row">
         {metadata.tags?.map((tag) => (
           <pl-badge key={tag}>#{tag}</pl-badge>
         ))}
@@ -182,62 +184,62 @@ export function RecordDetail({
         <small className="break-word">{record.id}</small>
       </pl-collapsible>
       <section>
-        <h3>Decision chain and relationships</h3>
-        {detail.relationships.length ? (
-          detail.relationships.map((link) => (
-            <div className="relationship" key={link.id}>
-              <p>
-                {link.fromRecordId === record.id
-                  ? "This record"
-                  : "Another record"}{" "}
-                {label(link.type).toLowerCase()}{" "}
-                {link.toRecordId === record.id
-                  ? "this record"
-                  : "another record"}{" "}
-                · {label(link.status)} · {label(link.authority)}
-              </p>
-              {link.note && <p>{link.note}</p>}
-              <pl-button
-                type="button"
-                onClick={() =>
-                  onNavigate(
-                    link.fromRecordId === record.id
-                      ? link.toRecordId
-                      : link.fromRecordId,
-                  )
-                }
-              >
-                Open related record
-              </pl-button>
-              {link.status === "suggested" && (
-                <div className="action-row">
-                  {["accept", "reject"].map((action) => (
-                    <pl-button
-                      key={action}
-                      type="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void perform(() =>
-                          api(
-                            `/relationships/${encodedId(link.id)}/${action}`,
-                            {
-                              ...post({}),
-                              headers: { "If-Match": String(link.version) },
-                            },
-                          ),
-                        )
-                      }
-                    >
-                      {label(action)} relationship
-                    </pl-button>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))
-        ) : (
-          <p className="quiet">No relationships recorded.</p>
+        {detail.relationships.length > 0 && (
+          <h3>Decision chain and relationships</h3>
         )}
+        {detail.relationships.length
+          ? detail.relationships.map((link) => (
+              <div className="relationship" key={link.id}>
+                <p>
+                  {link.fromRecordId === record.id
+                    ? "This record"
+                    : "Another record"}{" "}
+                  {label(link.type).toLowerCase()}{" "}
+                  {link.toRecordId === record.id
+                    ? "this record"
+                    : "another record"}{" "}
+                  · {label(link.status)} · {label(link.authority)}
+                </p>
+                {link.note && <p>{link.note}</p>}
+                <pl-button
+                  type="button"
+                  onClick={() =>
+                    onNavigate(
+                      link.fromRecordId === record.id
+                        ? link.toRecordId
+                        : link.fromRecordId,
+                    )
+                  }
+                >
+                  Open related record
+                </pl-button>
+                {link.status === "suggested" && (
+                  <div className="action-row">
+                    {["accept", "reject"].map((action) => (
+                      <pl-button
+                        key={action}
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void perform(() =>
+                            api(
+                              `/relationships/${encodedId(link.id)}/${action}`,
+                              {
+                                ...post({}),
+                                headers: { "If-Match": String(link.version) },
+                              },
+                            ),
+                          )
+                        }
+                      >
+                        {label(action)} relationship
+                      </pl-button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))
+          : null}
         <pl-collapsible>
           <span slot="trigger">Link another record</span>
           <form
@@ -307,8 +309,7 @@ export function RecordDetail({
         </pl-collapsible>
       </section>
       <section>
-        <h3>History</h3>
-        <p>Captured {new Date(record.recordedAt).toLocaleString("en")}</p>
+        {detail.revisions.length > 0 && <h3>History</h3>}
         {detail.revisions.map((revision) => (
           <pl-collapsible key={revision.id}>
             <span slot="trigger">
@@ -375,29 +376,27 @@ export function RecordDetail({
         </pl-collapsible>
       </section>
       <section>
-        <h3>Evidence</h3>
-        {detail.evidence.length ? (
-          detail.evidence.map((e) => (
-            <p key={e.id}>
-              {e.description ?? e.kind}:{" "}
-              <span className="break-word">
-                {safeReference(e.reference) ? (
-                  <a
-                    href={safeReference(e.reference)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {e.reference}
-                  </a>
-                ) : (
-                  e.reference
-                )}
-              </span>
-            </p>
-          ))
-        ) : (
-          <p className="quiet">No evidence attached.</p>
-        )}
+        {detail.evidence.length > 0 && <h3>Evidence</h3>}
+        {detail.evidence.length
+          ? detail.evidence.map((e) => (
+              <p key={e.id}>
+                {e.description ?? e.kind}:{" "}
+                <span className="break-word">
+                  {safeReference(e.reference) ? (
+                    <a
+                      href={safeReference(e.reference)}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      {e.reference}
+                    </a>
+                  ) : (
+                    e.reference
+                  )}
+                </span>
+              </p>
+            ))
+          : null}
         <pl-collapsible>
           <span slot="trigger">Add evidence</span>
           <form
