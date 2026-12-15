@@ -1,6 +1,6 @@
 ---
 name: scratchpad-memory
-description: Use the Scratchpad CLI to resume project work, recover earlier reasoning or investigations, and preserve useful decisions, findings, failures, constraints and state changes. Apply when a task needs durable project memory; routine edits alone do not require it.
+description: Use Scratchpad for multi-step project work, shared to-dos, progress updates, blockers and handoffs. Resume project work, recover prior reasoning and preserve durable decisions, findings and constraints.
 ---
 
 # Scratchpad memory
@@ -11,20 +11,40 @@ and authenticates. The `scratchpad` command (installed with the Scratchpad app)
 supplies project discovery, the tools and optional repository mirroring. Set up or
 repair the connection with the `scratchpad-connect` skill.
 
-## Start or hand off work
+## Track multi-step work
 
-Use `scratchpad brief` for current project guidance, open tasks and recent
-failure warnings. Warnings describe observed tool failures and do not prove
-a common cause. Check source records and any truncated fields before acting.
+Use Scratchpad as the shared to-do list for multi-step project work. Give
+brief chat updates as requested. Keep tasks in Work and durable decisions
+in memory. Skip task creation for routine one-step edits.
 
-Use `scratchpad list-work -f status=open` for assignments. Read
-`scratchpad tools save-work` before creating a task or recording a handoff.
-Use a stable requestId per edit, the current id and expectedVersion for
-updates, and an explicit projectId when offline. Report queued edits as
-pending until the receipt confirms delivery. Inspect pending or rejected
-drafts with `scratchpad list-work -f projectId=PROJECT_ID -F outbox=true`.
-After restoring authentication, retry the identical draft and request ID. After a conflict read the
-latest version before reconciling. Keep accepted decisions in memory.
+- Start with `scratchpad brief` and `scratchpad list-work -f status=open`.
+  Confirm project scope, check truncated fields and reuse matching tasks.
+  Check ownership before taking over another agent's work. Failure warnings
+  are observations, not proof of a shared cause.
+- Read `scratchpad tools save-work`. Create one task per meaningful deliverable
+  with `title`, `owner` and `status=todo`. Set `active` when starting.
+  Include `agent` on each edit and `sessionId` and `branch` when known.
+- Update the same task at milestones or plan changes with `progress` and
+  `nextAction`. When blocked, set `blocked` and record the `blocker` and
+  what unblocks it. Clear resolved blockers. Leave unfinished work open
+  with a concrete next step for the next session.
+- Mark completed tasks `done` with the result and actual `verification`.
+  Clear stale next steps. Confirm the saved status and version.
+
+For example, replace the sample values with the current task's details.
+Use the returned `id` and numeric `version` for the next edit.
+
+```sh
+scratchpad save-work -f requestId="$(uuidgen)" -f agent=Codex -f owner=Codex -f title="Check project filters" -f status=todo
+scratchpad save-work -f requestId="$(uuidgen)" -f agent=Codex -f id=TASK_ID -F expectedVersion=1 -f status=active
+```
+
+Use a new request ID per edit. Retry an identical edit with its original ID.
+On conflict, read `scratchpad list-work -f id=TASK_ID` and reconcile before
+saving a new edit. Offline, supply a confirmed `projectId`. Report queued
+edits as pending until delivered. Inspect pending or rejected drafts with
+`scratchpad list-work -f projectId=PROJECT_ID -F outbox=true`. After restoring
+authentication, retry the identical draft and request ID.
 
 ## Run the CLI
 
