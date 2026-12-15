@@ -52,6 +52,7 @@ function download(suggestion: Suggestion) {
 }
 
 export function Insights({
+  initialQuery = "",
   projects,
   projectId,
   onProjectChange,
@@ -60,6 +61,7 @@ export function Insights({
   onSettings,
   onInspect,
 }: {
+  initialQuery?: string;
   projects: Project[];
   projectId: string;
   onProjectChange: (id: string) => void;
@@ -229,15 +231,15 @@ export function Insights({
       )}
       <section className="insight-scope">
         <pl-select
-          value={projectId || " "}
+          value={projectId}
           onpl-change={(event) => {
             setNotice("");
             setError("");
-            onProjectChange(event.detail.value.trim());
+            onProjectChange(event.detail.value);
           }}
         >
           <span slot="label">Insight project</span>
-          <pl-option value=" ">Across participating projects</pl-option>
+          <pl-option value="">Across participating projects</pl-option>
           {projects.map((project) => (
             <pl-option key={project.id} value={project.id}>
               {project.name}
@@ -290,6 +292,7 @@ export function Insights({
         >
           <pl-input
             name="query"
+            value={initialQuery}
             placeholder="Why was a project paused?"
             required
             maxlength="10000"

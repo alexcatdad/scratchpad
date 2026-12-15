@@ -6,6 +6,7 @@ import { Insights } from "../components/insights";
 import { Mark } from "../components/mark";
 import { MemoryFilters } from "../components/memory-filters";
 import { NavIcon } from "../components/nav-icon";
+import { ProjectNav } from "../components/project-nav";
 import { Projects } from "../components/projects";
 import { type Detail, RecordDetail } from "../components/record-detail";
 import { Settings } from "../components/settings";
@@ -41,6 +42,7 @@ function Dashboard() {
   const navigate = Route.useNavigate();
   const tab = search.view ?? "Memory";
   const recordId = search.recordId;
+  const memory = tab === "Memory";
   const authenticationError = githubSignInError(search.authError);
   const [status, setStatus] = useState<{
     initialized: boolean;
@@ -52,6 +54,7 @@ function Dashboard() {
   const [records, setRecords] = useState<MemoryRecord[]>([]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [detailError, setDetailError] = useState("");
+  const [semanticQuery, setSemanticQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [capture, setCapture] = useState(false);
   const [error, setError] = useState("");
@@ -125,6 +128,7 @@ function Dashboard() {
     });
   const changeTab = (view: View) => {
     setNotice("");
+    setSemanticQuery("");
     update({ view, recordId: undefined, section: undefined });
     window.scrollTo(0, 0);
   };
@@ -133,6 +137,8 @@ function Dashboard() {
     update({ recordId: id });
   };
   const applyFilters = (next: DashboardSearch) => {
+    lastRow.current = null;
+    window.scrollTo(0, 0);
     const cleared = Object.fromEntries(
       filterNames.map((name) => [name, undefined]),
     );
@@ -172,13 +178,14 @@ function Dashboard() {
   useEffect(() => {
     if (recordId) {
       hadDetail.current = true;
-      window.scrollTo(0, 0);
+      if (!memory || !window.matchMedia("(min-width: 1280px)").matches)
+        window.scrollTo(0, 0);
     } else if (hadDetail.current) {
       hadDetail.current = false;
       window.scrollTo(0, resultScroll.current);
       lastRow.current?.focus({ preventScroll: true });
     }
-  }, [recordId]);
+  }, [recordId, memory]);
 
   if (!status)
     return (
@@ -208,7 +215,29 @@ function Dashboard() {
         onAuthenticated={() => void authenticate()}
       />
     );
-  const selectedProject = projects.find((p) => p.id === search.projectId);
+  const counts = new Map<string, number>();
+  for (const record of records)
+    counts.set(record.type, (counts.get(record.type) ?? 0) + 1);
+  const projectNames = new Map<string, number>();
+  for (const p of projects) {
+    const key = p.name.trim().toLowerCase();
+    projectNames.set(key, (projectNames.get(key) ?? 0) + 1);
+  }
+  const labeledProjects = projects.map((p) =>
+    (projectNames.get(p.name.trim().toLowerCase()) ?? 0) > 1
+      ? { ...p, name: `${p.name} · ${p.id.slice(-6)}` }
+      : p,
+  );
+  const projectLabels = new Map(labeledProjects.map((p) => [p.id, p.name]));
+  const decisions = search.projectId
+    ? []
+    : records
+        .filter(
+          (r) =>
+            ["decision", "adr", "business_decision"].includes(r.type) &&
+            (!r.applicability || r.applicability === "current"),
+        )
+        .slice(0, 3);
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
@@ -249,29 +278,20 @@ function Dashboard() {
           ))}
         </nav>
         {projects.length > 0 && (
-          <nav className="sidebar-projects" aria-label="Projects">
-            <h2>Projects</h2>
-            {projects.map((project) => (
-              <pl-sidebar-item
-                key={project.id}
-                selected={
-                  (tab === "Work" || tab === "Memory") &&
-                  search.projectId === project.id
-                }
-                onClick={() => {
-                  setMenuOpen(false);
-                  tab === "Work"
-                    ? update({ projectId: project.id })
-                    : applyFilters({ projectId: project.id });
-                }}
-              >
-                <span slot="icon" aria-hidden="true">
-                  #
-                </span>
-                {project.name}
-              </pl-sidebar-item>
-            ))}
-          </nav>
+          <ProjectNav
+            projects={projects}
+            selected={
+              tab === "Work" || tab === "Memory" || tab === "Insights"
+                ? search.projectId
+                : undefined
+            }
+            onSelect={(id) => {
+              setMenuOpen(false);
+              if (tab === "Work" || tab === "Insights")
+                update({ projectId: id || undefined, recordId: undefined });
+              else applyFilters({ projectId: id || undefined });
+            }}
+          />
         )}
         <div className="sidebar-bottom">
           {about && (
@@ -301,7 +321,12 @@ function Dashboard() {
           </pl-sidebar-item>
         </div>
       </aside>
-      <main className="main-pane" id="main-content">
+      <main
+        className="main-pane"
+        data-memory={memory}
+        data-reading={!!recordId}
+        id="main-content"
+      >
         {authenticationError && (
           <p role="alert" className="error">
             {authenticationError}
@@ -313,7 +338,7 @@ function Dashboard() {
           </p>
         )}
         {recordId ? (
-          <>
+          <div className="inspector" key={recordId}>
             <div className="reader-toolbar">
               <pl-button
                 type="button"
@@ -323,6 +348,7 @@ function Dashboard() {
                 {tab === "Memory" ? "results" : tab.toLowerCase()}
               </pl-button>
               <pl-button
+                className="reader-new"
                 variant="primary"
                 type="button"
                 onClick={() => setCapture(true)}
@@ -341,9 +367,7 @@ function Dashboard() {
               <RecordDetail
                 key={detail.record.id}
                 detail={detail}
-                projectName={
-                  projects.find((p) => p.id === detail.record.projectId)?.name
-                }
+                projectName={projectLabels.get(detail.record.projectId)}
                 onNavigate={inspect}
                 onChanged={() => {
                   void loadDetail();
@@ -353,13 +377,13 @@ function Dashboard() {
             ) : (
               <p role="status">Opening record…</p>
             )}
-          </>
+          </div>
         ) : null}
-        <div hidden={Boolean(recordId)}>
+        <div className="workspace" hidden={Boolean(recordId) && !memory}>
           {tab === "Work" ? (
             <Work
               key={search.projectId ?? ""}
-              projects={projects}
+              projects={labeledProjects}
               projectId={search.projectId ?? ""}
               onProject={(id) => update({ projectId: id || undefined })}
               onMemory={(projectId) => applyFilters({ projectId })}
@@ -373,8 +397,9 @@ function Dashboard() {
             />
           ) : tab === "Insights" ? (
             <Insights
+              initialQuery={semanticQuery}
               key={search.projectId ?? ""}
-              projects={projects}
+              projects={labeledProjects}
               projectId={search.projectId ?? ""}
               onProjectChange={(projectId) =>
                 update({ projectId: projectId || undefined })
@@ -386,7 +411,7 @@ function Dashboard() {
             />
           ) : tab === "Settings" ? (
             <Settings
-              projects={projects}
+              projects={labeledProjects}
               section={search.section}
               onSectionChange={(section) => update({ section })}
               onImported={() => {
@@ -399,11 +424,6 @@ function Dashboard() {
               <header className="page-heading">
                 <div>
                   <h1>Project memory</h1>
-                  <p>
-                    {selectedProject
-                      ? selectedProject.name
-                      : "Decisions, findings, and the reasons behind your work."}
-                  </p>
                 </div>
                 <pl-button
                   variant="primary"
@@ -415,37 +435,28 @@ function Dashboard() {
                   New record
                 </pl-button>
               </header>
-              {!recordId &&
-                !loading &&
-                !filterNames.some((n) => n !== "projectId" && search[n]) && (
-                  <Overview
-                    key={search.projectId ?? ""}
-                    projectId={search.projectId}
-                    onWork={() => changeTab("Work")}
-                    onInspect={inspect}
-                  />
-                )}
               <MemoryFilters
                 key={`${params}:${projects.map((project) => project.id).join(",")}`}
-                projects={projects}
+                projects={labeledProjects}
                 search={search}
+                onSemantic={(query) => {
+                  setSemanticQuery(query);
+                  window.scrollTo(0, 0);
+                  update({
+                    view: "Insights",
+                    section: "search",
+                    recordId: undefined,
+                  });
+                }}
                 onApply={applyFilters}
               />
               <div className="results-toolbar">
+                <h2>Timeline</h2>
                 <span role="status">
                   {loading
                     ? "Loading records…"
-                    : `${records.length}${cursor ? "+" : ""} records${selectedProject ? ` in ${selectedProject.name}` : ""}`}
+                    : `${records.length}${cursor ? "+" : ""} ${records.length === 1 && !cursor ? "record" : "records"}`}
                 </span>
-                <pl-button
-                  type="button"
-                  variant="ghost"
-                  onClick={() =>
-                    update({ view: "Insights", section: "search" })
-                  }
-                >
-                  Search by meaning (AI)
-                </pl-button>
               </div>
               {error && (
                 <div role="alert" className="error">
@@ -473,23 +484,31 @@ function Dashboard() {
                     key={record.id}
                     type="button"
                     className="memory-row"
+                    aria-current={recordId === record.id ? "true" : undefined}
+                    data-type={record.type}
                     onClick={(event) => {
                       lastRow.current = event.currentTarget;
                       inspect(record.id);
                     }}
                   >
                     <span className="record-meta">
+                      {" "}
+                      <span className="type-icon">
+                        <NavIcon name={record.type} />
+                      </span>
                       <pl-badge>{label(record.type)}</pl-badge>
                       <span className="project-name">
-                        {projects.find((p) => p.id === record.projectId)
-                          ?.name ?? "Project"}
+                        {projectLabels.get(record.projectId) ?? "Project"}
                       </span>
-                      <span>{label(record.authority)}</span>
+                      <span className="record-actor">{actorName(record)}</span>
                       <span className="record-date">
                         {new Date(record.recordedAt).toLocaleDateString("en", {
                           month: "short",
                           day: "numeric",
-                          year: "numeric",
+                          ...(new Date(record.recordedAt).getFullYear() ===
+                          new Date().getFullYear()
+                            ? { hour: "2-digit", minute: "2-digit" }
+                            : { year: "numeric" }),
                         })}
                       </span>
                     </span>
@@ -539,9 +558,72 @@ function Dashboard() {
             </>
           )}
         </div>
+        {memory && !recordId && (
+          <aside aria-label="Memory context" className="memory-context">
+            {!loading &&
+              !filterNames.some((n) => n !== "projectId" && search[n]) && (
+                <Overview
+                  key={search.projectId ?? ""}
+                  projectId={search.projectId}
+                  onWork={() => changeTab("Work")}
+                  onInspect={inspect}
+                />
+              )}
+            {decisions.length > 0 && !search.type && (
+              <section className="decisions">
+                <h2>Recent decisions</h2>
+                {decisions.map((r) => (
+                  <button
+                    type="button"
+                    className="brief-row"
+                    key={r.id}
+                    onClick={() => inspect(r.id)}
+                  >
+                    <small>
+                      {projectLabels.get(r.projectId)} ·{" "}
+                      {new Date(r.recordedAt).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      })}
+                    </small>
+                    <strong>{r.metadata?.displayTitle || r.title}</strong>
+                  </button>
+                ))}
+              </section>
+            )}
+            {counts.size > 1 && !search.type && (
+              <section className="breakdown">
+                <h2>Record types</h2>
+                <p>Filter these {records.length} records</p>
+                {[...counts]
+                  .sort((a, b) => b[1] - a[1])
+                  .map(([type, count]) => (
+                    <button
+                      type="button"
+                      key={type}
+                      data-type={type}
+                      onClick={() =>
+                        applyFilters({ ...search, type, recordId: undefined })
+                      }
+                    >
+                      <span>{label(type)}</span>
+                      <b>{count}</b>
+                      <span className="count-track">
+                        <span
+                          style={{
+                            width: `${(100 * count) / records.length}%`,
+                          }}
+                        />
+                      </span>
+                    </button>
+                  ))}
+              </section>
+            )}
+          </aside>
+        )}
         {capture && (
           <Capture
-            projects={projects}
+            projects={labeledProjects}
             initialProjectId={detail?.record.projectId ?? search.projectId}
             onClose={() => setCapture(false)}
             onSaved={(projectId) => {
@@ -555,4 +637,12 @@ function Dashboard() {
       </main>
     </div>
   );
+}
+
+function actorName(record: MemoryRecord) {
+  const actor = record.actor;
+  if (actor?.kind === "user" && !actor.displayName) return "You";
+  for (const value of [actor?.displayName, actor?.client, actor?.kind])
+    if (typeof value === "string" && value.trim()) return value;
+  return label(record.authority);
 }

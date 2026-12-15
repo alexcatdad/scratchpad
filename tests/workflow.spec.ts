@@ -461,7 +461,7 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
     page.locator("pl-select").filter({
       has: page.locator('[slot="label"]', { hasText: /^Project$/ }),
     }),
-  ).not.toHaveJSProperty("value", " ");
+  ).not.toHaveJSProperty("value", "");
   const projectScope = await page
     .locator("pl-select")
     .filter({ has: page.locator('[slot="label"]', { hasText: /^Project$/ }) })
@@ -583,7 +583,7 @@ test("owner enrollment, memory, MCP and restart preserve the real workflow", asy
     page.locator("pl-select").filter({
       has: page.locator('[slot="label"]', { hasText: /^Project$/ }),
     }),
-  ).toHaveJSProperty("value", " ");
+  ).toHaveJSProperty("value", "");
   await expect(
     page.getByRole("textbox", { name: "Search your memory", exact: true }),
   ).toHaveValue("");

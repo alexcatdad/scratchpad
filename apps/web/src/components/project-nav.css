@@ -1,0 +1,63 @@
+.sidebar nav.project-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+  min-width: 0;
+}
+.project-nav h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: 8px;
+}
+.project-nav h2 small {
+  font-variant-numeric: tabular-nums;
+}
+.project-nav pl-input {
+  margin-bottom: 6px;
+}
+.project-nav .project-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.project-entry h3 {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 10px 8px 3px;
+}
+.project-entry pl-sidebar-item::part(control) {
+  font-size: 14px;
+  height: auto;
+  padding-block: 6px;
+}
+.project-name-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.project-entry .project-name-line small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.project-entry pl-button {
+  color: var(--muted);
+}
+.project-entry .is-pinned {
+  color: var(--accent-text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .project-entry:not(:hover, :focus-within) pl-button:not(.is-pinned) {
+    opacity: 0;
+  }
+}
+@media (max-width: 800px) {
+  .sidebar nav.project-nav {
+    max-height: 40dvh;
+    overflow-y: auto;
+  }
+  .project-entry pl-sidebar-item::part(control) {
+    min-height: 44px;
+  }
+}

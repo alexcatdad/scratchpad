@@ -146,7 +146,11 @@ function ProjectCard({
         <p>
           {project.kind === "external"
             ? "External / client"
-            : "Personal / internal"}
+            : "Personal / internal"}{" "}
+          <span className="mono" title={project.id}>
+            {" "}
+            · {project.id.slice(-6)}
+          </span>
         </p>
       </div>
       <div className="action-row">

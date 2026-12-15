@@ -74,7 +74,10 @@ export function recordPreview(record: MemoryRecord): string {
   ]
     .map((key) => record.payload[key])
     .find((value) => typeof value === "string" && value);
-  return String(primary ?? record.content)
+  const preview = String(primary ?? record.content)
     .replace(/\s+/g, " ")
-    .slice(0, 260);
+    .trim();
+  if (preview.length <= 180) return preview;
+  const end = preview.lastIndexOf(" ", 180);
+  return `${preview.slice(0, end > 110 ? end : 180)}…`;
 }

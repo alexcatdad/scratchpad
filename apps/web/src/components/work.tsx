@@ -376,10 +376,10 @@ export function Work({
       <div className="work-tools">
         <pl-select
           label="Project"
-          value={projectId || " "}
-          onpl-change={(e) => onProject(e.detail.value.trim())}
+          value={projectId}
+          onpl-change={(e) => onProject(e.detail.value)}
         >
-          <pl-option value=" ">All projects</pl-option>
+          <pl-option value="">All projects</pl-option>
           {projects.map((p) => (
             <pl-option key={p.id} value={p.id}>
               {p.name}
@@ -616,36 +616,41 @@ export function Overview({
     (r) => r.id === guidance.sections.currentState,
   );
   if (error) return <p className="quiet">{error}</p>;
-  if (!work) return null;
+  if (!work || (!work.items.length && !state && !guidanceItems?.length))
+    return null;
   return (
     <section aria-label="Overview" className="overview">
-      <div>
-        <h2 className="overview-title">Open work</h2>
-        {work.items.map((t) => (
-          <button
-            type="button"
-            className="brief-row"
-            key={t.id}
-            onClick={onWork}
-          >
-            <small data-status={t.status}>
-              {states[t.status]} · {t.owner || "Unassigned"}
-            </small>
-            <strong>
-              {t.title}
-              {t.truncatedFields?.includes("title") ? "…" : ""}
-            </strong>
-            {(t.blocker || t.nextAction) && (
-              <span className="brief-preview">{t.blocker || t.nextAction}</span>
-            )}
-          </button>
-        ))}
-        {!work.items.length && <p>No open tasks.</p>}
-        <pl-button type="button" variant="ghost" onClick={onWork}>
-          {work.nextCursor ? "View all work" : "Manage work"}
-        </pl-button>
-      </div>
-      {projectId && (
+      {work.items.length > 0 && (
+        <div>
+          <h2 className="overview-title">Open work</h2>
+          {work.items.map((t) => (
+            <button
+              type="button"
+              className="brief-row"
+              key={t.id}
+              onClick={onWork}
+            >
+              <small data-status={t.status}>
+                {states[t.status]} · {t.owner || "Unassigned"}
+              </small>
+              <strong>
+                {t.title}
+                {t.truncatedFields?.includes("title") ? "…" : ""}
+              </strong>
+              {(t.blocker || t.nextAction) && (
+                <span className="brief-preview">
+                  {t.blocker || t.nextAction}
+                </span>
+              )}
+            </button>
+          ))}
+
+          <pl-button type="button" variant="ghost" onClick={onWork}>
+            {work.nextCursor ? "View all work" : "Manage work"}
+          </pl-button>
+        </div>
+      )}
+      {(state || Boolean(guidanceItems?.length)) && (
         <div>
           <h2 className="overview-title">Current guidance</h2>
           {state && (
@@ -673,9 +678,7 @@ export function Overview({
               <strong>{r.title}</strong>
             </button>
           ))}
-          {!state && !guidanceItems?.length && (
-            <p>No current guidance in the latest brief.</p>
-          )}
+
           {Boolean(guidance?.truncation.recordsOmitted) && (
             <small>Showing a selection. Search the full history below.</small>
           )}

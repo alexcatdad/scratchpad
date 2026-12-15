@@ -11,7 +11,7 @@
   "dependencies": {
     "@simplewebauthn/browser": "14.0.0",
     "@tanstack/react-router": "1.170.46",
-    "purrlucent": "0.35.1",
+    "purrlucent": "0.35.2",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-markdown": "10.1.0",
