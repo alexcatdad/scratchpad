@@ -21,9 +21,14 @@ in memory. Skip task creation for routine one-step edits.
   Confirm project scope, check truncated fields and reuse matching tasks.
   Check ownership before taking over another agent's work. Failure warnings
   are observations, not proof of a shared cause.
-- If native task hooks are installed, use the native list first and check
-  Work for the resulting tasks. Reuse those IDs for handoffs and verification.
-  Use the CLI for missing tasks. Never mirror the same list twice.
+- The coordinator decides which tasks need subtasks and when the parent is
+  complete. For one level of subtasks, create the parent first, then add
+  `-f parentId=PARENT_ID` to each child's `save-work` creation in the same
+  project. Track each child by its own ID and version. Use `list-work -F roots=true`
+  for parents and `list-work -f parentId=PARENT_ID` for their children.
+- Native task hooks create flat tasks. For flat work, check Work after native
+  updates and reuse those IDs. For grouped work, use the CLI directly.
+  Never create the same tasks through both paths.
 - Read `scratchpad tools save-work`. Create one task per meaningful deliverable
   with `title`, `owner` and `status=todo`. Set `active` when starting.
   Include `agent` on each edit and `sessionId` and `branch` when known.

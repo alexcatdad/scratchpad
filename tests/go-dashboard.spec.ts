@@ -288,6 +288,29 @@ for (const engine of ["sqlite", "postgres"] as const) {
       await expect(
         page.getByRole("combobox", { name: "Show work", exact: false }),
       ).toContainText("Open work");
+      await page.getByRole("button", { name: "Add subtask" }).click();
+      await page
+        .getByRole("textbox", { name: "Subtask title" })
+        .fill("Check handoff");
+      await page.getByRole("button", { name: "Add", exact: true }).click();
+      const child = page.getByRole("checkbox", {
+        name: "Complete Check handoff",
+      });
+      await child.click();
+      await expect(
+        page.getByRole("button", { name: "1/1 subtasks" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("checkbox", { name: "Complete Verify handoff" }),
+      ).not.toBeChecked();
+      await page
+        .getByRole("checkbox", { name: "Reopen Check handoff" })
+        .click();
+      await expect(
+        page.getByRole("button", { name: "0/1 subtasks" }),
+      ).toBeVisible();
+      await child.click();
+      await page.getByRole("button", { name: "1/1 subtasks" }).click();
       const other = await page.context().newPage();
       await other.goto(origin);
       await other.getByRole("button", { name: "Work", exact: true }).click();

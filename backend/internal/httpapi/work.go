@@ -20,20 +20,23 @@ import (
 // Owner is the assignment. Agent and session describe who submitted this
 // revision, separate from the authenticated identity supplied by apiActor.
 type workRevision struct {
-	ID           string `json:"id"`
-	ProjectID    string `json:"projectId"`
-	Version      int    `json:"version"`
-	Title        string `json:"title"`
-	Status       string `json:"status"`
-	Owner        string `json:"owner"`
-	Progress     string `json:"progress"`
-	Blocker      string `json:"blocker"`
-	NextAction   string `json:"nextAction"`
-	Verification string `json:"verification"`
-	Branch       string `json:"branch"`
-	Agent        string `json:"agent"`
-	SessionID    string `json:"sessionId"`
-	Actor        struct {
+	ParentID              string `json:"parentId,omitempty"`
+	SubtaskCount          int    `json:"subtaskCount,omitempty"`
+	CompletedSubtaskCount int    `json:"completedSubtaskCount,omitempty"`
+	ID                    string `json:"id"`
+	ProjectID             string `json:"projectId"`
+	Version               int    `json:"version"`
+	Title                 string `json:"title"`
+	Status                string `json:"status"`
+	Owner                 string `json:"owner"`
+	Progress              string `json:"progress"`
+	Blocker               string `json:"blocker"`
+	NextAction            string `json:"nextAction"`
+	Verification          string `json:"verification"`
+	Branch                string `json:"branch"`
+	Agent                 string `json:"agent"`
+	SessionID             string `json:"sessionId"`
+	Actor                 struct {
 		Kind        string `json:"kind"`
 		Fingerprint string `json:"credentialFingerprint"`
 	} `json:"actor"`
@@ -44,13 +47,15 @@ type workRevision struct {
 	requestHash     string
 }
 
-const readWork = `SELECT seq,request_hash,id,project_id,version,title,status,owner,progress,blocker,next_action,verification,
- branch,agent,session_id,actor_kind,credential_fingerprint,created_at,updated_at FROM work_revisions w`
+const workFields = `seq,request_hash,id,project_id,version,title,status,owner,progress,blocker,next_action,verification,
+ branch,agent,session_id,actor_kind,credential_fingerprint,created_at,updated_at`
+const readWork = "SELECT " + workFields + `, COALESCE((SELECT data->>'parentId' FROM entities WHERE kind='work_parent' AND id=w.id),'') FROM work_revisions w`
 
-func (v *workRevision) scan(row interface{ Scan(...any) error }) error {
-	return row.Scan(&v.seq, &v.requestHash, &v.ID, &v.ProjectID, &v.Version, &v.Title, &v.Status, &v.Owner,
+func (v *workRevision) scan(row interface{ Scan(...any) error }, extra ...any) error {
+	fields := []any{&v.seq, &v.requestHash, &v.ID, &v.ProjectID, &v.Version, &v.Title, &v.Status, &v.Owner,
 		&v.Progress, &v.Blocker, &v.NextAction, &v.Verification, &v.Branch, &v.Agent, &v.SessionID,
-		&v.Actor.Kind, &v.Actor.Fingerprint, &v.CreatedAt, &v.UpdatedAt)
+		&v.Actor.Kind, &v.Actor.Fingerprint, &v.CreatedAt, &v.UpdatedAt, &v.ParentID}
+	return row.Scan(append(fields, extra...)...)
 }
 
 func workStatus(value string) bool {
@@ -129,6 +134,22 @@ func (v *workRevision) save(ctx context.Context, conn *sql.Conn, r *http.Request
 		return err
 	}
 	now := timestamp(time.Now())
+	if parent, child := body["parentId"]; child {
+		if _, editing := body["id"]; editing || !portableID(parent) {
+			return invalidWork()
+		}
+		// Links are immutable. Only an existing root in the same project can be a parent.
+		var root bool
+		if err = conn.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM work_revisions w
+ WHERE w.project_id=$1 AND w.id=$2 AND w.version=1
+ AND NOT EXISTS(SELECT 1 FROM entities WHERE kind='work_parent' AND id=w.id))`, projectID, parent).Scan(&root); err != nil {
+			return err
+		}
+		if !root {
+			return invalidWork()
+		}
+		v.ParentID = parent.(string)
+	}
 	if id, editing := body["id"]; editing {
 		if !portableID(id) {
 			return invalidWork()
@@ -175,6 +196,9 @@ func (v *workRevision) save(ctx context.Context, conn *sql.Conn, r *http.Request
  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
 		v.ID, v.ProjectID, v.Version, v.Title, v.Status, v.Owner, v.Progress, v.Blocker, v.NextAction, v.Verification,
 		v.Branch, v.Agent, v.SessionID, v.Actor.Kind, v.Actor.Fingerprint, v.CreatedAt, v.UpdatedAt, requestID, hash)
+	if err == nil && v.Version == 1 && v.ParentID != "" {
+		return insert(ctx, conn, "work_parent", v.ID, map[string]any{"parentId": v.ParentID, "projectId": v.ProjectID})
+	}
 	return err
 }
 
@@ -187,7 +211,7 @@ func (v *workRevision) apply(body map[string]any) error {
 	changed := false
 	for key, raw := range body {
 		switch key {
-		case "projectId", "requestId", "id", "expectedVersion":
+		case "projectId", "requestId", "id", "parentId", "expectedVersion":
 			continue
 		}
 		field := fields[key]
@@ -235,7 +259,7 @@ func workPage(q url.Values) (workCursor, int, error) {
 			return workCursor{}, 0, invalidWork()
 		}
 		switch name {
-		case "id", "projectId":
+		case "id", "projectId", "parentId":
 			if !portableID(values[0]) {
 				return workCursor{}, 0, invalidWork()
 			}
@@ -243,7 +267,7 @@ func workPage(q url.Values) (workCursor, int, error) {
 			if values[0] != "open" && !workStatus(values[0]) {
 				return workCursor{}, 0, invalidWork()
 			}
-		case "history", "compact":
+		case "history", "compact", "roots":
 			if values[0] != "true" && values[0] != "false" {
 				return workCursor{}, 0, invalidWork()
 			}
@@ -251,6 +275,9 @@ func workPage(q url.Values) (workCursor, int, error) {
 		default:
 			return workCursor{}, 0, invalidWork()
 		}
+	}
+	if q.Get("roots") == "true" && (q.Has("parentId") || q.Get("history") == "true") {
+		return workCursor{}, 0, invalidWork()
 	}
 	limit := 50
 	if q.Has("limit") {
@@ -300,13 +327,24 @@ func (s *SSH) WorkList() http.HandlerFunc {
 		}
 		// Eliminate superseded versions before filtering by status, otherwise
 		// a completed task would reappear in its last active state.
-		rows, err := s.Store.DB.QueryContext(ctx, readWork+`
- WHERE ($1='' OR project_id=$1) AND ($2='' OR id=$2)
- AND ($3='' OR status=$3 OR ($3='open' AND status<>'done'))
+		rows, err := s.Store.DB.QueryContext(ctx, `WITH links AS (
+ SELECT id AS child_id, data->>'parentId' AS parent_id FROM entities WHERE kind='work_parent'
+ ), totals AS (
+ SELECT parent_id AS root_id, COUNT(*) AS total, SUM(CASE WHEN c.status='done' THEN 1 ELSE 0 END) AS completed
+ FROM links JOIN work_revisions c ON c.id=child_id
+ WHERE ($1='' OR c.project_id=$1) AND c.seq<=$6 AND $5<>'true'
+ AND NOT EXISTS(SELECT 1 FROM work_revisions n WHERE n.id=c.id AND n.version>c.version AND n.seq<=$6)
+ GROUP BY parent_id
+ )
+ SELECT `+workFields+`, COALESCE(parent_id,''),COALESCE(total,0),COALESCE(completed,0)
+ FROM work_revisions w LEFT JOIN links ON child_id=w.id LEFT JOIN totals ON root_id=w.id
+ WHERE ($8='' OR parent_id=$8) AND ($9<>'true' OR child_id IS NULL)
+ AND ($1='' OR project_id=$1) AND ($2='' OR id=$2)
+ AND ($3='' OR status=$3 OR ($3='open' AND (status<>'done' OR ($9='true' AND total>completed))))
  AND (CAST($4 AS BIGINT)=0 OR seq<$4) AND seq<=$6
  AND ($5='true' OR NOT EXISTS (
    SELECT 1 FROM work_revisions n WHERE n.id=w.id AND n.version>w.version AND n.seq<=$6))
- ORDER BY seq DESC LIMIT $7`, query.Get("projectId"), query.Get("id"), query.Get("status"), cursor.Before, query.Get("history"), cursor.Snapshot, limit+1)
+ ORDER BY seq DESC LIMIT $7`, query.Get("projectId"), query.Get("id"), query.Get("status"), cursor.Before, query.Get("history"), cursor.Snapshot, limit+1, query.Get("parentId"), query.Get("roots"))
 		if err != nil {
 			s.fail(w, err)
 			return
@@ -321,7 +359,7 @@ func (s *SSH) WorkList() http.HandlerFunc {
 				break
 			}
 			var item workRevision
-			if err = item.scan(rows); err != nil {
+			if err = item.scan(rows, &item.SubtaskCount, &item.CompletedSubtaskCount); err != nil {
 				s.fail(w, err)
 				return
 			}

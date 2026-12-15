@@ -1844,6 +1844,9 @@ type WorkEdit struct {
 	// Owner Up to 256 UTF-8 bytes
 	Owner *string `json:"owner,omitempty"`
 
+	// ParentId On creation only, a root task in this project. The coordinator chooses the grouping.
+	ParentId *string `json:"parentId,omitempty"`
+
 	// Progress Up to 8192 UTF-8 bytes
 	Progress *string `json:"progress,omitempty"`
 
@@ -1884,8 +1887,11 @@ type WorkRevision struct {
 	Blocker string `json:"blocker"`
 
 	// Branch Up to 512 UTF-8 bytes
-	Branch    string    `json:"branch"`
-	CreatedAt time.Time `json:"createdAt"`
+	Branch string `json:"branch"`
+
+	// CompletedSubtaskCount Current list snapshot only. Zero when omitted in a current list.
+	CompletedSubtaskCount *int      `json:"completedSubtaskCount,omitempty"`
+	CreatedAt             time.Time `json:"createdAt"`
 
 	// Id Opaque identifier using the portable ID alphabet, excluding . and ..
 	Id string `json:"id"`
@@ -1896,6 +1902,9 @@ type WorkRevision struct {
 	// Owner Up to 256 UTF-8 bytes
 	Owner string `json:"owner"`
 
+	// ParentId Opaque identifier using the portable ID alphabet, excluding . and ..
+	ParentId *string `json:"parentId,omitempty"`
+
 	// Progress Up to 8192 UTF-8 bytes
 	Progress string `json:"progress"`
 
@@ -1905,6 +1914,9 @@ type WorkRevision struct {
 	// SessionId Up to 512 UTF-8 bytes
 	SessionId string     `json:"sessionId"`
 	Status    WorkStatus `json:"status"`
+
+	// SubtaskCount Current list snapshot only. Zero when omitted in a current list.
+	SubtaskCount *int `json:"subtaskCount,omitempty"`
 
 	// Title Up to 512 UTF-8 bytes
 	Title           string    `json:"title"`
@@ -2453,6 +2465,8 @@ type PostSummariesExportJSONBodyFormat string
 type GetWorkParams struct {
 	ProjectId *string              `form:"projectId,omitempty" json:"projectId,omitempty"`
 	Id        *string              `form:"id,omitempty" json:"id,omitempty"`
+	ParentId  *string              `form:"parentId,omitempty" json:"parentId,omitempty"`
+	Roots     *bool                `form:"roots,omitempty" json:"roots,omitempty"`
 	Status    *GetWorkParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 	History   *bool                `form:"history,omitempty" json:"history,omitempty"`
 	Compact   *bool                `form:"compact,omitempty" json:"compact,omitempty"`
@@ -4066,7 +4080,7 @@ type ClientInterface interface {
 
 	// GetWork List current work or revision history
 	//
-	// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+	// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields. Filter by parentId for direct children or use roots=true to group current work. Open groups include completed parents with open subtasks.
 	//
 	// Corresponds with GET /api/v1/work (the `GetWork` operationId).
 	GetWork(ctx context.Context, params *GetWorkParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5912,7 +5926,7 @@ func (c *Client) PostSummariesExport(ctx context.Context, body PostSummariesExpo
 
 // GetWork List current work or revision history
 //
-// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields. Filter by parentId for direct children or use roots=true to group current work. Open groups include completed parents with open subtasks.
 //
 // Corresponds with GET /api/v1/work (the `GetWork` operationId).
 func (c *Client) GetWork(ctx context.Context, params *GetWorkParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9218,6 +9232,30 @@ func NewGetWorkRequest(server string, params *GetWorkParams) (*http.Request, err
 
 		}
 
+		if params.ParentId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parentId", *params.ParentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Roots != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "roots", *params.Roots, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Status != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -10249,7 +10287,7 @@ type ClientWithResponsesInterface interface {
 
 	// GetWorkWithResponse List current work or revision history
 	//
-	// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+	// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields. Filter by parentId for direct children or use roots=true to group current work. Open groups include completed parents with open subtasks.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15627,7 +15665,7 @@ func (c *ClientWithResponses) PostSummariesExportWithResponse(ctx context.Contex
 
 // GetWorkWithResponse List current work or revision history
 //
-// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+// Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields. Filter by parentId for direct children or use roots=true to group current work. Open groups include completed parents with open subtasks.
 //
 // Returns a wrapper object for the known response body format(s).
 //

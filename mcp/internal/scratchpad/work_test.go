@@ -107,3 +107,43 @@ func TestWorkHTTPFailurePolicy(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkSubtasks(t *testing.T) {
+	ctx, session := presenceStdioSession(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method + " " + r.URL.RequestURI() {
+		case "POST /api/v1/work":
+			var body map[string]any
+			if json.NewDecoder(r.Body).Decode(&body) != nil || body["parentId"] != "root" || body["projectId"] != "one" || body["id"] != nil {
+				t.Error("wrong child creation")
+			}
+			fmt.Fprint(w, `{"id":"child","parentId":"root","version":1}`)
+		case "GET /api/v1/work?parentId=root&projectId=one":
+			fmt.Fprint(w, `{"items":[{"id":"child","parentId":"root"}]}`)
+		case "GET /api/v1/work?projectId=one&roots=true":
+			fmt.Fprint(w, `{"items":[{"id":"root","subtaskCount":2,"completedSubtaskCount":1}]}`)
+		default:
+			t.Error("unexpected request", r.URL.RequestURI())
+		}
+	})
+	for _, tc := range []struct {
+		name string
+		args map[string]any
+		want string
+	}{
+		{"save_work", map[string]any{"projectId": "one", "parentId": "root", "requestId": "create", "title": "Child"}, `"parentId":"root"`},
+		{"list_work", map[string]any{"projectId": "one", "parentId": "root"}, `"parentId":"root"`},
+		{"list_work", map[string]any{"projectId": "one", "roots": true}, `"completedSubtaskCount":1`},
+		{"save_work", map[string]any{"projectId": "one", "parentId": "root", "requestId": "edit", "id": "child", "expectedVersion": 1}, ""},
+		{"list_work", map[string]any{"projectId": "one", "parentId": "root", "roots": true}, ""},
+		{"list_work", map[string]any{"projectId": "one", "parentId": "root", "outbox": true}, ""},
+	} {
+		result, err := session.CallTool(ctx, &mcp.CallToolParams{Name: tc.name, Arguments: tc.args})
+		if err != nil || result.IsError != (tc.want == "") {
+			t.Fatal(tc, result, err)
+		}
+		data, err := json.Marshal(result.StructuredContent)
+		if err != nil || !strings.Contains(string(data), tc.want) {
+			t.Fatal(tc, string(data), err)
+		}
+	}
+}

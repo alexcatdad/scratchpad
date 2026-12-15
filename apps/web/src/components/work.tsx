@@ -22,6 +22,9 @@ type Task = Record<keyof typeof fields, string> & {
   id: string;
   projectId: string;
   version: number;
+  parentId?: string;
+  subtaskCount?: number;
+  completedSubtaskCount?: number;
   truncatedFields?: string[];
   status: keyof typeof states;
   agent: string;
@@ -285,6 +288,147 @@ function EditTask({
   );
 }
 
+function Subtasks({
+  parent,
+  onSaved,
+  render,
+}: {
+  parent: Task;
+  onSaved: (task: Task) => void;
+  render: (task: Task) => React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const [page, setPage] = useState<Page>();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [limit, setLimit] = useState(30);
+  const request = useRef({ title: "", id: "" });
+  const total = parent.subtaskCount ?? 0;
+  const done = parent.completedSubtaskCount ?? 0;
+  useEffect(() => {
+    if (!open) {
+      setPage(undefined);
+      return;
+    }
+    let current = true;
+    async function load() {
+      setLoading(true);
+      try {
+        const query = new URLSearchParams({
+          parentId: parent.id,
+          projectId: parent.projectId,
+          limit: "30",
+        });
+        const items: Task[] = [];
+        let nextCursor: string | undefined;
+        do {
+          const result = await api<Page>(`/work?${query}`);
+          if (!current) return;
+          items.push(...result.items);
+          nextCursor = result.nextCursor;
+          if (nextCursor) query.set("cursor", nextCursor);
+        } while (nextCursor && items.length < limit);
+        setPage({ items, nextCursor });
+        setError("");
+      } catch {
+        if (current) setError("Could not load subtasks. Refresh to retry.");
+      } finally {
+        if (current) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      current = false;
+    };
+  }, [parent, open, limit]);
+  const [saveError, setSaveError] = useState("");
+  async function add(form: HTMLFormElement) {
+    const title = String(new FormData(form).get("title") ?? "").trim();
+    if (busy) return;
+    if (!title) {
+      setSaveError("Enter a subtask title.");
+      return;
+    }
+    if (request.current.title !== title)
+      request.current = { title, id: crypto.randomUUID() };
+    setBusy(true);
+    setSaveError("");
+    try {
+      const saved = await api<Task>(
+        "/work",
+        post({
+          projectId: parent.projectId,
+          parentId: parent.id,
+          title,
+          requestId: request.current.id,
+        }),
+      );
+      request.current = { title: "", id: "" };
+      form.reset();
+      onSaved(saved);
+    } catch (e) {
+      setSaveError(
+        e instanceof Error ? e.message : "Could not create subtask.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="subtasks">
+      <pl-button
+        type="button"
+        variant="ghost"
+        role="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {total ? `${done}/${total} subtasks` : open ? "Cancel" : "Add subtask"}
+      </pl-button>
+      {open && (
+        <div className="subtasks-body">
+          <form
+            className="work-tools"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void add(e.currentTarget);
+            }}
+          >
+            <pl-input name="title" required disabled={busy}>
+              Subtask title
+            </pl-input>
+            <pl-button disabled={busy} type="submit">
+              {busy ? "Adding…" : "Add"}
+            </pl-button>
+          </form>
+          {saveError && (
+            <p role="alert" className="error">
+              {saveError}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          {!page && loading && <p role="status">Loading subtasks…</p>}
+          {page?.items.map(render)}
+          {page?.nextCursor && (
+            <pl-button
+              disabled={loading}
+              type="button"
+              onClick={() => setLimit((n) => n + 30)}
+            >
+              More subtasks
+            </pl-button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Work({
   projects,
   projectId,
@@ -311,6 +455,7 @@ export function Work({
     let current = true;
     const params = new URLSearchParams({ limit: "30" });
     if (projectId) params.set("projectId", projectId);
+    if (filter === "open") params.set("roots", "true");
     if (filter === "history") params.set("history", "true");
     else params.set("status", filter);
     if (cursor) params.set("cursor", cursor);
@@ -345,7 +490,6 @@ export function Work({
         if (current && !cursor) timer = window.setTimeout(load, 30000);
       }
     }
-    setPage(undefined);
     setError("");
     void load();
     return () => {
@@ -353,6 +497,115 @@ export function Work({
       window.clearTimeout(timer);
     };
   }, [projectId, filter, cursor, refresh]);
+  const [toggling, setToggling] = useState<string>();
+  const [toggleError, setToggleError] = useState("");
+  function onSaved(saved: Task) {
+    setCursors([]);
+    setSavedTask(saved);
+    setToggleError("");
+    setRefresh((n) => n + 1);
+  }
+  async function toggle(t: Task) {
+    if (toggling) return;
+    setSavedTask(undefined);
+    setToggleError("");
+    setToggling(t.id);
+    try {
+      const saved = await api<Task>(
+        "/work",
+        post({
+          id: t.id,
+          projectId: t.projectId,
+          expectedVersion: t.version,
+          status: t.status === "done" ? "todo" : "done",
+          requestId: crypto.randomUUID(),
+        }),
+      );
+      onSaved(saved);
+    } catch (e) {
+      if (e instanceof Error && "status" in e && e.status === 409) {
+        setToggleError(
+          "This task changed. Review the latest status before trying again.",
+        );
+        setCursors([]);
+        setRefresh((n) => n + 1);
+      } else
+        setToggleError(
+          e instanceof Error ? e.message : "Could not update task.",
+        );
+    } finally {
+      setToggling(undefined);
+    }
+  }
+  function renderTask(t: Task, nested = false): React.ReactNode {
+    return (
+      <article
+        className={nested ? "work-child" : "work-item"}
+        key={filter === "history" ? `${t.id}-${t.version}` : t.id}
+      >
+        <div className="work-tools">
+          {filter !== "history" && (
+            <pl-checkbox
+              size="lg"
+              aria-label={`${t.status === "done" ? "Reopen" : "Complete"} ${t.title}`}
+              checked={t.status === "done"}
+              disabled={toggling !== undefined}
+              onpl-change={(e) => {
+                (
+                  e.currentTarget as HTMLElementTagNameMap["pl-checkbox"]
+                ).checked = t.status === "done";
+                void toggle(t);
+              }}
+            />
+          )}
+          {t.parentId && !nested && <small>Subtask</small>}
+          <strong data-status={t.status}>{states[t.status]}</strong>
+          <span>{t.owner || "Unassigned"}</span>
+          <small>{t.branch}</small>
+          {filter !== "history" && (
+            <pl-button
+              type="button"
+              onClick={() => {
+                setSavedTask(undefined);
+                setEdit(t);
+              }}
+            >
+              Update
+            </pl-button>
+          )}
+        </div>
+        <h2 className="work-title" data-status={t.status}>
+          {t.title}
+        </h2>
+        {(["blocker", "nextAction", "progress", "verification"] as const).map(
+          (k) =>
+            t[k] && (
+              <p key={k}>
+                <b>{fields[k]}</b> {t[k]}
+              </p>
+            ),
+        )}
+        <footer className="work-tools">
+          <pl-button type="button" onClick={() => onMemory(t.projectId)}>
+            {projects.find((p) => p.id === t.projectId)?.name ?? "Project"}{" "}
+            memory
+          </pl-button>
+          <small>
+            {t.agent || t.actor.kind} · v{t.version} ·{" "}
+            {new Date(t.updatedAt).toLocaleString("en")}
+          </small>
+        </footer>
+
+        {!nested && !t.parentId && filter === "open" && (
+          <Subtasks
+            parent={t}
+            onSaved={onSaved}
+            render={(child) => renderTask(child, true)}
+          />
+        )}
+      </article>
+    );
+  }
   const next = page?.nextCursor;
   return (
     <section className="work">
@@ -392,6 +645,7 @@ export function Work({
           onpl-change={(e) => {
             setCursors([]);
             setSavedTask(undefined);
+            setPage(undefined);
             setFilter(e.detail.value);
           }}
         >
@@ -411,6 +665,11 @@ export function Work({
         <p className="error" role="alert">
           {error}
           {page ? " Showing previous results." : ""}
+        </p>
+      )}
+      {toggleError && (
+        <p role="alert" className="error">
+          {toggleError}
         </p>
       )}
       {savedTask && (
@@ -464,50 +723,15 @@ export function Work({
           </p>
         </div>
       )}
-      {page?.items.map((t) => (
-        <article className="work-item" key={`${t.id}-${t.version}`}>
-          <div className="work-tools">
-            <strong data-status={t.status}>{states[t.status]}</strong>
-            <span>{t.owner || "Unassigned"}</span>
-            <small>{t.branch}</small>
-            {filter !== "history" && (
-              <pl-button
-                type="button"
-                onClick={() => {
-                  setSavedTask(undefined);
-                  setEdit(t);
-                }}
-              >
-                Update
-              </pl-button>
-            )}
-          </div>
-          <h2 className="work-title">{t.title}</h2>
-          {(["blocker", "nextAction", "progress", "verification"] as const).map(
-            (k) =>
-              t[k] && (
-                <p key={k}>
-                  <b>{fields[k]}</b> {t[k]}
-                </p>
-              ),
-          )}
-          <footer className="work-tools">
-            <pl-button type="button" onClick={() => onMemory(t.projectId)}>
-              {projects.find((p) => p.id === t.projectId)?.name ?? "Project"}{" "}
-              memory
-            </pl-button>
-            <small>
-              {t.agent || t.actor.kind} · v{t.version} ·{" "}
-              {new Date(t.updatedAt).toLocaleString("en")}
-            </small>
-          </footer>
-        </article>
-      ))}
+      {page?.items.map((t) => renderTask(t))}
       <div className="work-tools">
         {cursor && (
           <pl-button
             type="button"
-            onClick={() => setCursors((c) => c.slice(0, -1))}
+            onClick={() => {
+              setPage(undefined);
+              setCursors((c) => c.slice(0, -1));
+            }}
           >
             Previous
           </pl-button>
@@ -515,7 +739,10 @@ export function Work({
         {next && (
           <pl-button
             type="button"
-            onClick={() => setCursors((c) => [...c, next])}
+            onClick={() => {
+              setPage(undefined);
+              setCursors((c) => [...c, next]);
+            }}
           >
             Next
           </pl-button>
@@ -528,11 +755,7 @@ export function Work({
           task={edit === "new" ? undefined : edit}
           onClose={(saved) => {
             setEdit(undefined);
-            if (saved) {
-              setCursors([]);
-              setSavedTask(saved);
-              setRefresh((n) => n + 1);
-            }
+            if (saved) onSaved(saved);
           }}
         />
       )}

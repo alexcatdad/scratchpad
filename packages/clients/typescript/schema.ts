@@ -998,7 +998,7 @@ export interface paths {
         };
         /**
          * List current work or revision history
-         * @description Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.
+         * @description Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields. Filter by parentId for direct children or use roots=true to group current work. Open groups include completed parents with open subtasks.
          */
         get: operations["get_work"];
         put?: never;
@@ -1343,6 +1343,8 @@ export interface components {
             agent?: string;
             /** @description Up to 512 UTF-8 bytes */
             sessionId?: string;
+            /** @description On creation only, a root task in this project. The coordinator chooses the grouping. */
+            parentId?: string;
         };
         WorkRevision: {
             /** @description Opaque identifier using the portable ID alphabet, excluding . and .. */
@@ -1379,6 +1381,12 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             truncatedFields?: string[];
+            /** @description Opaque identifier using the portable ID alphabet, excluding . and .. */
+            parentId?: string;
+            /** @description Current list snapshot only. Zero when omitted in a current list. */
+            subtaskCount?: number;
+            /** @description Current list snapshot only. Zero when omitted in a current list. */
+            completedSubtaskCount?: number;
         };
         WorkPage: {
             items: components["schemas"]["WorkRevision"][];
@@ -3617,6 +3625,8 @@ export interface operations {
             query?: {
                 projectId?: string;
                 id?: string;
+                parentId?: string;
+                roots?: boolean;
                 status?: "todo" | "active" | "blocked" | "done" | "open";
                 history?: boolean;
                 compact?: boolean;

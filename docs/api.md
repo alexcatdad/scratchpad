@@ -2037,6 +2037,9 @@ retry identities. Native knowledge archives exclude both.
 `POST /api/v1/work` accepts a JSON object up to 64 KiB. Supply `projectId`
 and a stable `requestId` for every edit. Both use the opaque identifier rules.
 Create a task with a nonempty `title`, omitting `id` and `expectedVersion`.
+The coordinator may include `parentId` on creation to attach a task to a root
+in the same project. This link is immutable. Children have independent status,
+assignment and revision history. Completing a task never changes other tasks.
 To update, send the same project, the server-assigned task `id` and its latest
 `expectedVersion` or `If-Match` header. Include at least one task field.
 
@@ -2067,6 +2070,12 @@ The CLI `save-work` tool can queue an edit offline with an explicit project ID.
 the server revision. Check the receipt for the outcome of deferred delivery.
 
 ### Current work and history
+
+Filter direct children with `parentId` or select current top-level tasks with
+`roots=true` (incompatible with `parentId` or history). With `roots=true`,
+`status=open` also shows completed parents with unfinished children. Current
+list entries include `subtaskCount` and `completedSubtaskCount` at the page
+snapshot, omitting zero counts. Children include their `parentId`.
 
 `GET /api/v1/work` returns `{items, nextCursor?}` newest first by commit order.
 The default contains the latest revision of each task across projects. Filter

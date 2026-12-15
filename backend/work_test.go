@@ -202,3 +202,66 @@ func TestConcurrentWorkClaim(t *testing.T) {
 		t.Fatal("concurrent claims must append exactly one revision")
 	}
 }
+
+func TestWorkSubtasks(t *testing.T) {
+	for _, engine := range []string{"sqlite", "postgres"} {
+		t.Run(engine, func(t *testing.T) {
+			path, db, _ := githubHistoricalBrowser(t, engine)
+			origin := startServer(t, path, db)
+			project := agentEventProject(t, origin, "https://git.invalid/work/main.git", false)
+			other := agentEventProject(t, origin, "https://git.invalid/work/other.git", false)
+			save := func(id string, fields map[string]any, want int) map[string]any {
+				t.Helper()
+				fields["requestId"] = id
+				if fields["projectId"] == nil {
+					fields["projectId"] = project
+				}
+				code, item := curationRequest(t, origin, "POST", "/work", fields)
+				if code != want {
+					t.Fatalf("%s: %d %v", id, code, item)
+				}
+				return item
+			}
+			list := func(q string) []any {
+				t.Helper()
+				code, page := curationRequest(t, origin, "GET", "/work?projectId="+project+"&"+q, nil)
+				if code != 200 {
+					t.Fatalf("list %s: %d %v", q, code, page)
+				}
+				return page["items"].([]any)
+			}
+			parent := save("main", map[string]any{"title": "Review", "status": "active"}, 200)["id"].(string)
+			create := map[string]any{"title": "Check output", "parentId": parent, "owner": "Worker"}
+			first := save("child", create, 200)
+			id := first["id"].(string)
+			save("nested", map[string]any{"title": "Nested", "parentId": id}, 400)
+			save("foreign", map[string]any{"title": "Other", "parentId": parent, "projectId": other}, 400)
+			save("missing", map[string]any{"title": "Missing", "parentId": "work_missing"}, 400)
+			save("move", map[string]any{"id": id, "expectedVersion": 1, "parentId": parent, "status": "done"}, 400)
+			save("complete", map[string]any{"id": id, "expectedVersion": 1, "status": "done", "verification": "Reviewed"}, 200)
+			if !reflect.DeepEqual(save("child", create, 200), first) {
+				t.Fatal("child replay changed")
+			}
+			children := list("parentId=" + parent)
+			if len(children) != 1 || children[0].(map[string]any)["parentId"] != parent || children[0].(map[string]any)["owner"] != "Worker" {
+				t.Fatal(children)
+			}
+			roots := list("status=open&roots=true")
+			if len(roots) != 1 {
+				t.Fatal(roots)
+			}
+			root := roots[0].(map[string]any)
+			if root["id"] != parent || root["status"] != "active" || root["subtaskCount"] != float64(1) || root["completedSubtaskCount"] != float64(1) {
+				t.Fatal(root)
+			}
+			save("close", map[string]any{"id": parent, "expectedVersion": 1, "status": "done"}, 200)
+			if len(list("status=open&roots=true")) != 0 {
+				t.Fatal("completed group shown")
+			}
+			save("reopen", map[string]any{"id": id, "expectedVersion": 2, "status": "todo"}, 200)
+			if len(list("parentId="+parent+"&history=true")) != 3 || len(list("roots=true&status=open")) != 1 || len(list("status=open")) != 1 {
+				t.Fatal("lost reopened task or history")
+			}
+		})
+	}
+}

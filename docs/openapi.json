@@ -3773,7 +3773,7 @@
       "get": {
         "operationId": "get_work",
         "summary": "List current work or revision history",
-        "description": "Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields.",
+        "description": "Newest revisions first. Open includes every status except done. Keep project, item, status, history and compact filters unchanged with a cursor. Compact previews identify clipped fields in truncatedFields. Filter by parentId for direct children or use roots=true to group current work. Open groups include completed parents with open subtasks.",
         "parameters": [
           {
             "name": "projectId",
@@ -3793,6 +3793,24 @@
               "minLength": 1,
               "maxLength": 500,
               "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+            }
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+            }
+          },
+          {
+            "name": "roots",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
             }
           },
           {
@@ -5031,6 +5049,12 @@
             "type": "string",
             "maxLength": 512,
             "description": "Up to 512 UTF-8 bytes"
+          },
+          "parentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "On creation only, a root task in this project. The coordinator chooses the grouping."
           }
         },
         "required": ["projectId", "requestId"],
@@ -5130,6 +5154,22 @@
             "items": {
               "type": "string"
             }
+          },
+          "parentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Opaque identifier using the portable ID alphabet, excluding . and .."
+          },
+          "subtaskCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Current list snapshot only. Zero when omitted in a current list."
+          },
+          "completedSubtaskCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Current list snapshot only. Zero when omitted in a current list."
           }
         },
         "required": [
