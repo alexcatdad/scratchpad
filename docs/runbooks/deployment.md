@@ -10,7 +10,7 @@ Run Scratchpad as one owner's private instance. The checked-in Compose service b
 
 The image contains one process: the Go server, which embeds the dashboard as static files. It has no Node runtime; `openssh-client` (for `ssh-keygen`, which verifies SSH sign-in proofs) and `ca-certificates` are the only additions to the base image.
 
-The host needs Docker Compose, storage for the persistent volume, and a TLS reverse proxy for access beyond localhost. GitHub Pages serves public documentation and cannot host the application.
+The host needs Docker Compose, storage for the persistent volume, and a TLS reverse proxy for access beyond localhost. The public documentation at <https://scratchpad.escu.dev/> is separate from the application.
 
 ## Local first-owner setup
 

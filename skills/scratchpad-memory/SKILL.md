@@ -162,7 +162,7 @@ generated document merely because the skill was invoked. No provider secrets or
 private deployment configuration belong in this skill.
 
 For setup or operational recovery, consult the public
-[agent integration guide](https://alexcatdad.github.io/scratchpad/guides/agents.md)
+[agent integration guide](https://scratchpad.escu.dev/guides/agents.md)
 and [CLI reference](https://github.com/alexcatdad/scratchpad/blob/main/mcp/README.md).
 Runtime tool schemas (`scratchpad tools <tool>`) take precedence over illustrative
 documentation.

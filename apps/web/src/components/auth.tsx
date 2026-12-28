@@ -168,7 +168,7 @@ export function AuthScreen({
             {recovery ? "Back to sign in" : "Recover access"}
           </button>
         )}
-        <a className="quiet" href="https://alexcatdad.github.io/scratchpad/">
+        <a className="quiet" href="https://scratchpad.escu.dev/">
           Setup documentation
         </a>
       </div>

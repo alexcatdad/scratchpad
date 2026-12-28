@@ -263,7 +263,7 @@ function Dashboard() {
               {about.commit ? ` · ${about.commit}` : ""}
             </span>
           )}
-          <a href="https://alexcatdad.github.io/scratchpad/">
+          <a href="https://scratchpad.escu.dev/">
             <NavIcon name="Documentation" />
             Documentation
           </a>

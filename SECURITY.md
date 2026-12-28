@@ -30,7 +30,7 @@ release, never as a replacement of a published one.
 - Captures are immutable.
 - No telemetry, analytics or tracking.
 
-See the [security guide](https://alexcatdad.github.io/scratchpad/reference/security/)
+See the [security guide](https://scratchpad.escu.dev/reference/security/)
 for the authentication and recovery model.
 
 ## Release trust

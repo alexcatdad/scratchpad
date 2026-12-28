@@ -2,7 +2,7 @@
 
 Private, self-hosted memory for developers and coding agents. Keep decisions, findings, questions, failures, constraints, and project history—with the reasoning and provenance intact.
 
-[Documentation](https://alexcatdad.github.io/scratchpad/) · [Product requirements](docs/prd.md) · [Architecture](docs/architecture.md) · [API](docs/api.md)
+[Documentation](https://scratchpad.escu.dev/) · [Product requirements](docs/prd.md) · [Architecture](docs/architecture.md) · [API](docs/api.md)
 
 ## Current source
 
@@ -10,13 +10,13 @@ The server is one Go binary that embeds the React dashboard as static files; not
 
 ## Published release history
 
-Scratchpad v0.3.0 includes the TanStack Start dashboard, SQLite API, passkey enrollment, SSH-authenticated Go stdio MCP, immutable captures, deterministic search, audited metadata and relationships, source provenance, JSONL import with diagnostics, native import/export, online SQLite backups, and optional repository mirroring. It adds optional PostgreSQL, persisted AI analysis jobs, source-linked suggestions and patterns, semantic retrieval, five private Markdown formats, and dashboard/MCP controls. SQLite and the capture/retrieval workflow remain useful without AI. This release additionally includes opt-in native pgvector similarity, public GitHub profile enrichment and generated TypeScript/Go HTTP clients; see [optional extension acceptance](docs/optional-readiness.md) for verification evidence. See [release verification](https://alexcatdad.github.io/scratchpad/guides/releases/) for publication and installation evidence; the [v0.1.3 MVP](https://github.com/alexcatdad/scratchpad/releases/tag/v0.1.3) is historical acceptance evidence.
+Scratchpad v0.3.0 includes the TanStack Start dashboard, SQLite API, passkey enrollment, SSH-authenticated Go stdio MCP, immutable captures, deterministic search, audited metadata and relationships, source provenance, JSONL import with diagnostics, native import/export, online SQLite backups, and optional repository mirroring. It adds optional PostgreSQL, persisted AI analysis jobs, source-linked suggestions and patterns, semantic retrieval, five private Markdown formats, and dashboard/MCP controls. SQLite and the capture/retrieval workflow remain useful without AI. This release additionally includes opt-in native pgvector similarity, public GitHub profile enrichment and generated TypeScript/Go HTTP clients; see [optional extension acceptance](docs/optional-readiness.md) for verification evidence. See [release verification](https://scratchpad.escu.dev/guides/releases/) for publication and installation evidence; the [v0.1.3 MVP](https://github.com/alexcatdad/scratchpad/releases/tag/v0.1.3) is historical acceptance evidence.
 
 ## GitHub owner access in current source
 
 Current source adds optional GitHub browser sign-in and synchronized published SSH authentication/signing keys for the same owner across laptops and VMs. Configure one OAuth app per instance; first-owner setup still requires an administrator token. Machines prove possession locally without individual dashboard enrollment. Synchronization runs every five minutes, with a 24-hour cached-key limit during outages and persistent local blocking. Independent passkeys, manual keys and administrator recovery remain available. Published v0.3.0 artifacts predate this addition; verify the installed version before enabling it.
 
-See the [OAuth operator runbook](docs/runbooks/github-oauth.md), [security guide](https://alexcatdad.github.io/scratchpad/reference/security/) and portable [connection skill](skills/scratchpad-connect/SKILL.md).
+See the [OAuth operator runbook](docs/runbooks/github-oauth.md), [security guide](https://scratchpad.escu.dev/reference/security/) and portable [connection skill](skills/scratchpad-connect/SKILL.md).
 
 ## Install the macOS app
 
@@ -53,8 +53,8 @@ turn on **Start capture service at login** in **General**. For Claude Code
 and Codex, `scratchpad hooks print --agent claude-code|codex` prints hooks that
 record mistake signals, and the [`scratchpad-memory` skill](skills/scratchpad-memory/SKILL.md)
 teaches the agent to call the command. See the
-[installation guide](https://alexcatdad.github.io/scratchpad/guides/installation/),
-[agent integration](https://alexcatdad.github.io/scratchpad/guides/agents/) and
+[installation guide](https://scratchpad.escu.dev/guides/installation/),
+[agent integration](https://scratchpad.escu.dev/guides/agents/) and
 the [app distribution runbook](docs/runbooks/macos-app-distribution.md).
 
 The app no longer bundles `scratchpad-mcp` or the **AI Tools** page that
@@ -88,7 +88,7 @@ volumes, follow the [Go migration and rollback procedure](docs/runbooks/go-backe
 
 Open `http://localhost:3000`, enter the single-use setup token, and register a passkey. The named `scratchpad-data` volume stores the database. Additional passkeys and independent SSH public keys are enrolled in **Settings**. Never send a private key to the server.
 
-For a remote deployment, use your exact HTTPS origin and a TLS reverse proxy; keep the application port private. The [installation guide](https://alexcatdad.github.io/scratchpad/guides/installation/) includes a Compose configuration. The [deployment runbook](docs/runbooks/deployment.md) covers persistent-volume backup/restore, upgrades, and rollback.
+For a remote deployment, use your exact HTTPS origin and a TLS reverse proxy; keep the application port private. The [installation guide](https://scratchpad.escu.dev/guides/installation/) includes a Compose configuration. The [deployment runbook](docs/runbooks/deployment.md) covers persistent-volume backup/restore, upgrades, and rollback.
 
 Lost-credential recovery is an explicit administrator action:
 
@@ -155,7 +155,7 @@ bun run test:e2e
 
 Run `bun run test:backend` and `go -C backend vet ./...` for the Go API. From `mcp/`, also run `go vet ./...` and `go test -race ./...`. The browser integration test uses disposable SQLite storage and a virtual passkey, then drives the real Go tools through capture and server restart. No production authentication bypass is provided.
 
-`task check` runs the full local gate. GitHub Pages hosts only the public static documentation, never the private application or its records.
+`task check` runs the full local gate. Cloudflare serves the public static documentation. The application and its records stay on your own server.
 
 ## Principles
 
