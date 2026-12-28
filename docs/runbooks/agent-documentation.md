@@ -62,3 +62,9 @@ in Cloudflare. Verify successful responses from:
 
 Check the live index's linked Markdown documents and compare the deployed text
 with the local generated artifacts. A local build alone is not publication.
+
+GitHub Pages serves legacy browser redirects through the shared workflow.
+Use GitHub Actions as the Pages source. Check the home page and a deep link
+such as <https://alexcatdad.github.io/scratchpad/guides/agents/?from=pages#setup>
+for path, query and fragment preservation. Use the Cloudflare URLs directly for
+plain text and Markdown clients that do not execute JavaScript.

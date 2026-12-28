@@ -47,3 +47,15 @@ jobs:
     with:
       worker-name: scratchpad
       artifact-name: docs
+
+  legacy-pages:
+    needs: cloudflare
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: alexcatdad/ci-actions/.github/workflows/pages-redirect.yml@c8565961b888546c821d30fdb06c484a2c71ff3e
+    with:
+      destination: https://scratchpad.escu.dev
+      artifact-name: docs

@@ -167,7 +167,7 @@ struct GeneralPage: View {
                     Text("brew upgrade --cask scratchpad").font(.callout.monospaced()).textSelection(.enabled)
                 }
                 HStack {
-                    Link("Documentation", destination: URL(string: "https://alexcatdad.github.io/scratchpad/")!)
+                    Link("Documentation", destination: URL(string: "https://scratchpad.escu.dev/")!)
                     Spacer()
                     if case .restartNeeded = model.serviceUpdate {
                         Button("Restart Capture Service") { model.restartService() }

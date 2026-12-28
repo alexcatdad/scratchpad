@@ -35,7 +35,7 @@ it already shows the intended server and connection state `connected`, skip to
 proving access.
 
 For server initialization, OAuth configuration or recovery, consult the
-[security guide](https://alexcatdad.github.io/scratchpad/reference/security.md).
+[security guide](https://scratchpad.escu.dev/reference/security.md).
 An administrator's single-use setup token authorizes the first owner; GitHub login
 alone cannot claim an initialized instance. Existing owners link GitHub through
 an authenticated dashboard. An old descriptive GitHub profile is not such a link.
@@ -52,7 +52,7 @@ published SSH authentication or SSH signing keys. GPG keys do not qualify.
 If one usable key matches, use it. If several match, use an already confirmed
 preference or ask the owner to choose. If none match, report the mismatch and offer
 the independent key enrollment workflow in the
-[agent integration guide](https://alexcatdad.github.io/scratchpad/guides/agents.md).
+[agent integration guide](https://scratchpad.escu.dev/guides/agents.md).
 Publishing a new GitHub key or generating an identity requires separate owner
 instruction. Never read, copy, upload or print private key contents; inspect public
 material only. Hardware/agent unlocking remains a local owner interaction.

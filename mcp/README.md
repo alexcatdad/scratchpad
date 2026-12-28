@@ -74,7 +74,7 @@ CI must verify formatting without rewriting it (`test -z "$(gofmt -l .)"`), then
 
 ## Tools and project scope
 
-Client setup is described in the public [agent integration guide](https://alexcatdad.github.io/scratchpad/guides/agents/), with walkthroughs for [Codex](https://alexcatdad.github.io/scratchpad/guides/codex/) and [ChatGPT macOS](https://alexcatdad.github.io/scratchpad/guides/chatgpt/). The Scratchpad dashboard/REST API is not a remote MCP endpoint.
+Client setup is described in the public [agent integration guide](https://scratchpad.escu.dev/guides/agents/), with walkthroughs for [Codex](https://scratchpad.escu.dev/guides/codex/) and [ChatGPT macOS](https://scratchpad.escu.dev/guides/chatgpt/). The Scratchpad dashboard/REST API is not a remote MCP endpoint.
 
 Configure the server and SSH key once, in the app or with `scratchpad connect`.
 The tools ignore legacy server URL and SSH-key environment settings. They use the
