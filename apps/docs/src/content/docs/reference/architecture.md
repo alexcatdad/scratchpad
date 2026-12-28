@@ -62,4 +62,4 @@ a main-branch merge does not establish deployed acceptance.
 
 See the [authoritative architecture](https://github.com/alexcatdad/scratchpad/blob/main/docs/architecture.md),
 [P0 acceptance](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/p0-consolidation.md),
-[optional AI](/scratchpad/guides/ai/) and [PostgreSQL operations](/scratchpad/guides/postgresql/).
+[optional AI](/guides/ai/) and [PostgreSQL operations](/guides/postgresql/).

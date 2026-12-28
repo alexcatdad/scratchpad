@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const source = join(root, "src/content/docs");
 const output = join(root, "dist");
-const site = "https://alexcatdad.github.io/scratchpad";
+const site = "https://scratchpad.escu.dev";
 const priority = [
   "guides/agents",
   "guides/codex",
@@ -67,29 +67,24 @@ documents.sort((a, b) => {
   return rank(a.slug) - rank(b.slug) || a.slug.localeCompare(b.slug, "en");
 });
 
+const localLink = /\]\((\/(?!\/)[^\s)]*)\)/g;
 for (const document of documents) {
   // Verify the readable counterpart was built before publishing its Markdown.
   await access(join(output, document.slug, "index.html"));
-  const localLinks = [
-    ...document.body.matchAll(/\]\((\/scratchpad\/[^\s)]*)\)/g),
-  ];
-  for (const [, link] of localLinks) {
-    const pathname = link.split(/[?#]/)[0].slice("/scratchpad/".length);
+  for (const [, link] of document.body.matchAll(localLink)) {
+    const pathname = link.split(/[?#]/)[0].slice(1);
     if (["llms.txt", "llms-full.txt"].includes(pathname)) continue;
     await access(
       join(output, pathname.endsWith("/") ? `${pathname}index.html` : pathname),
     );
   }
   document.markdown = `# ${document.title}\n\n${document.description}\n\n${document.body}\n`;
-  document.markdown = document.markdown.replace(
-    /\]\((\/scratchpad\/[^\s)]*)\)/g,
-    (_, link) => {
-      const url = new URL(link, site);
-      const slug = url.pathname.slice("/scratchpad/".length).replace(/\/$/, "");
-      if (slugs.has(slug)) url.pathname = `/scratchpad/${slug}.md`;
-      return `](${url.href})`;
-    },
-  );
+  document.markdown = document.markdown.replace(localLink, (_, link) => {
+    const url = new URL(link, site);
+    const slug = url.pathname.slice(1).replace(/\/$/, "");
+    if (slugs.has(slug)) url.pathname = `/${slug}.md`;
+    return `](${url.href})`;
+  });
   const target = join(output, `${document.slug}.md`);
   await mkdir(dirname(target), { recursive: true });
   await writeFile(target, document.markdown);

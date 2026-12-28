@@ -2,8 +2,7 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
-  site: "https://alexcatdad.github.io",
-  base: "/scratchpad",
+  site: "https://scratchpad.escu.dev",
   trailingSlash: "always",
   // Bundle each importer's YAML dependency; hoisted lint tooling uses another major.
   vite: {

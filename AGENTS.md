@@ -43,7 +43,7 @@ current authority.
 - `macos/` — Swift package: app target, `ScratchpadNative` library, Keychain helper, tests.
 - `apps/web/` — React dashboard: a static Vite and TanStack Router build, written to
   `backend/internal/httpapi/dashboard/dist` and embedded in the Go binary. No
-  JavaScript runs at runtime. `apps/docs/` — documentation site (GitHub Pages).
+  JavaScript runs at runtime. `apps/docs/` — documentation site (Cloudflare Workers).
 - `packages/clients/` — generated TypeScript and Go HTTP clients.
 - `deploy/`, `nix/`, `flake.nix`, `Dockerfile` — homelab and container deployment.
 - `docs/` — PRD, architecture, API, ADRs and runbooks. `tests/` — Playwright acceptance.

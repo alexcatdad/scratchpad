@@ -41,11 +41,11 @@ Use one stable application origin. Browser passkeys bind to the configured relyi
 
 SQLite is the default database. The database and all authoritative authentication state must live in persistent storage. Restarting the server or its container must preserve records, challenges, sessions, revocations, and retry state.
 
-The GitHub Pages URL serves public documentation only. It is not the server URL the app connects to.
+The public documentation lives at <https://scratchpad.escu.dev/>. Connect the app to your own Scratchpad server.
 
 ## The Mac
 
-The app stores the server address and the SSH key reference in the capture service's configuration. Set them in the app's **Connection** page, or from a terminal with `scratchpad connect --server <https-origin>` (add `--public-key <file.pub>` to choose a key). `scratchpad status` shows the service and the saved connection. Your SSH agent signs each challenge, and private keys never leave it; see [Security & recovery](/scratchpad/reference/security/).
+The app stores the server address and the SSH key reference in the capture service's configuration. Set them in the app's **Connection** page, or from a terminal with `scratchpad connect --server <https-origin>` (add `--public-key <file.pub>` to choose a key). `scratchpad status` shows the service and the saved connection. Your SSH agent signs each challenge, and private keys never leave it; see [Security & recovery](/reference/security/).
 
 `scratchpad connect` looks for keys in the agent given with `--agent-socket`, the one named by `SSH_AUTH_SOCK` and the 1Password agent. The `scratchpad` command reads these Scratchpad environment variables:
 
@@ -73,9 +73,9 @@ Open **Projects → Project settings** to choose enabled capture types, allow re
 
 Disabling a capture type prevents new captures of that type; it does not erase historical records. A successful retry still refers to the original capture. Mirror permission is checked against current project settings, so a local opt-in cannot bypass an owner restriction.
 
-Enable global AI and project AI participation separately before analysis. See [optional AI](/scratchpad/guides/ai/) for provider, schedule, threshold and analysis settings, and [PostgreSQL](/scratchpad/guides/postgresql/) for server database selection.
+Enable global AI and project AI participation separately before analysis. See [optional AI](/guides/ai/) for provider, schedule, threshold and analysis settings, and [PostgreSQL](/guides/postgresql/) for server database selection.
 
-Agent hook events are stored only for projects whose `agentEvents` setting is `true`. The dashboard has no switch for it yet; see [agent integration](/scratchpad/guides/agents/).
+Agent hook events are stored only for projects whose `agentEvents` setting is `true`. The dashboard has no switch for it yet; see [agent integration](/guides/agents/).
 
 ## Defaults for future projects
 

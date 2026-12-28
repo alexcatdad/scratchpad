@@ -11,7 +11,7 @@ Set the server's `SCRATCHPAD_DATABASE_URL` to a `postgres://` or `postgresql://`
 
 With this variable unset, `SCRATCHPAD_DATABASE_PATH` selects SQLite. **Settings → Profile** and **Settings → About** show the active engine without exposing its connection URL.
 
-The application initializes an empty database. It refuses unsupported or incomplete existing schemas rather than silently modifying an unrelated database. If the application role does not own the tables, run `scratchpad-server migrate` with a migration role before starting the server with the ordinary role. PostgreSQL provides native full-text search; no separate search service or vector database is required. pgvector is needed only for optional [passage retrieval](/scratchpad/guides/optional-extensions/).
+The application initializes an empty database. It refuses unsupported or incomplete existing schemas rather than silently modifying an unrelated database. If the application role does not own the tables, run `scratchpad-server migrate` with a migration role before starting the server with the ordinary role. PostgreSQL provides native full-text search; no separate search service or vector database is required. pgvector is needed only for optional [passage retrieval](/guides/optional-extensions/).
 
 The [PostgreSQL operations runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/postgres.md) provides the deployment, database setup, backup and restore procedure. If Scratchpad runs in Docker, the connection hostname must be reachable from that container; `localhost` inside it refers to the application container.
 
@@ -27,4 +27,4 @@ Use PostgreSQL's `pg_dump` and `pg_restore` for full operational backup/restore.
 
 Restore into a fresh database with the target application stopped, then verify readiness, browser sign-in, retrieval through the `scratchpad` command and queued work. Preserve the original database for rollback. A full database snapshot contains private records and authentication state; protect it accordingly.
 
-See [installation](/scratchpad/guides/installation/), [configuration](/scratchpad/guides/configuration/) and [optional AI](/scratchpad/guides/ai/) for the surrounding setup.
+See [installation](/guides/installation/), [configuration](/guides/configuration/) and [optional AI](/guides/ai/) for the surrounding setup.
