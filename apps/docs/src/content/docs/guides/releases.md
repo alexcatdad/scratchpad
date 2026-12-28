@@ -27,7 +27,7 @@ are immutable: published assets are never replaced and tags never move.
 Releases are published on
 [GitHub](https://github.com/alexcatdad/scratchpad/releases). The
 `alexcatdad/tap/scratchpad` Homebrew cask downloads from there; see
-[installation](/scratchpad/guides/installation/). Releases up to `2026.11.07.1`
+[installation](/guides/installation/). Releases up to `2026.11.07.1`
 were published on a private server that is now retired
 and are no longer downloadable. The cask keeps macOS
 quarantine in place; the app is notarized and stapled, so Gatekeeper accepts it.
@@ -67,5 +67,5 @@ Service**. Restarting keeps every queued capture. Upgrade your server alongside
 the app when a release notes a server change; captures wait on your Mac while the
 server is older than the app needs.
 
-The [MVP acceptance guide](/scratchpad/guides/mvp-acceptance/) keeps the
+The [MVP acceptance guide](/guides/mvp-acceptance/) keeps the
 historical v0.1.3 acceptance checklist and a reusable synthetic example.

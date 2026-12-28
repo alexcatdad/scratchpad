@@ -19,7 +19,7 @@ For the selected local LM Studio setup:
 | Embedding model                   | `text-embedding-qwen3-embedding-4b`   |
 | Embedding dimensions              | `2560`                                |
 
-Use the identifiers and dimensions actually returned by your provider. A downloaded or loaded model alone does not prove embedding support. Provider API keys are optional for local providers; saved keys are not displayed, included in knowledge exports or written into configuration audit snapshots. The server encrypts a saved key with its installation key file (`SCRATCHPAD_ENCRYPTION_KEY_FILE`); see [configuration](/scratchpad/guides/configuration/).
+Use the identifiers and dimensions actually returned by your provider. A downloaded or loaded model alone does not prove embedding support. Provider API keys are optional for local providers; saved keys are not displayed, included in knowledge exports or written into configuration audit snapshots. The server encrypts a saved key with its installation key file (`SCRATCHPAD_ENCRYPTION_KEY_FILE`); see [configuration](/guides/configuration/).
 
 Choose an analysis interval, similarity threshold and analysis types. Provider requests default to a 600-second timeout with reasoning effort **None**. The timeout is configurable from 5 to 3,600 seconds. Choose **Provider default** if your model does not support a reasoning-effort override. Set **Maximum output tokens** to bound response size (256–32,768; default 4,096). The selected Qwen 27B model generated approximately 12 tokens per second during initial local verification, but fell below 2 tokens per second under memory pressure with both models loaded. Allow enough time for your hardware rather than treating a timeout as successful processing. An interval of **0** disables scheduled processing while retaining manual requests. Automatic jobs persist across restarts; failures are visible in Insights and can be retried. An unavailable provider does not make the core server unready.
 
@@ -39,7 +39,7 @@ A response may contain useful suggestions alongside an unsupported pattern or du
 
 After embeddings complete, use **Search by meaning**. Each result includes a similarity score and opens the underlying record. Model, dimension or embedding-endpoint changes require rebuilding a compatible index; exact search in Memory remains available throughout.
 
-On PostgreSQL with pgvector, the server can also index passages for cited evidence retrieval; see [optional extensions](/scratchpad/guides/optional-extensions/).
+On PostgreSQL with pgvector, the server can also index passages for cited evidence retrieval; see [optional extensions](/guides/optional-extensions/).
 
 ## Prepare a private document
 
@@ -51,7 +51,7 @@ Source links use the instance's configured public origin and the dashboard's `/?
 
 ## Agent access
 
-The `scratchpad` command exposes `semantic_search`, `get_suggestions`, `retrieve_evidence`, `process_memory`, `get_ai_jobs` and `generate_document`. See [agent integration](/scratchpad/guides/agents/) for project scope and usage. Provider configuration remains server-owned; agents do not need provider keys.
+The `scratchpad` command exposes `semantic_search`, `get_suggestions`, `retrieve_evidence`, `process_memory`, `get_ai_jobs` and `generate_document`. See [agent integration](/guides/agents/) for project scope and usage. Provider configuration remains server-owned; agents do not need provider keys.
 
 See the [API contract](https://github.com/alexcatdad/scratchpad/blob/main/docs/api.md#66-remaining-product-implementation-extensions) and [development acceptance runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/post-mvp-development.md) for exact interfaces and verification boundaries.
 

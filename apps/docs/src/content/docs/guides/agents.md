@@ -11,7 +11,7 @@ token or key. Captures and deterministic retrieval do not need an LLM provider.
 
 Setting up a Mac for an agent takes four steps:
 
-1. [Install the app](/scratchpad/guides/installation/) and
+1. [Install the app](/guides/installation/) and
    [connect the capture service](#connect-the-capture-service) to your server.
 2. [Put the command on your PATH](#put-the-command-on-your-path).
 3. Optionally [install agent hooks](#report-agent-mistakes-with-hooks) for
@@ -19,8 +19,8 @@ Setting up a Mac for an agent takes four steps:
 4. [Add the companion skill](#add-the-companion-skills) so the agent knows when
    and how to call the command.
 
-Share the [agent documentation index](/scratchpad/llms.txt) or the
-[complete Markdown bundle](/scratchpad/llms-full.txt) with another agent. These
+Share the [agent documentation index](/llms.txt) or the
+[complete Markdown bundle](/llms-full.txt) with another agent. These
 files and Markdown copies of the guides are generated from the public
 documentation on every site build. They contain no private project memory or
 deployment credentials.
@@ -54,7 +54,7 @@ connection state and queue counts) and, once one is saved, its `configuration`.
 
 A key synchronized from your verified GitHub account needs no separate
 dashboard approval; each machine proves possession automatically. See
-[Security & recovery](/scratchpad/reference/security/) for outage, revocation
+[Security & recovery](/reference/security/) for outage, revocation
 and independent-key behavior.
 
 ### Use an independent key
@@ -223,7 +223,7 @@ scratchpad --version
 
 `SCRATCHPAD_SERVICE_SOCKET` selects a different capture service socket for
 isolated tests. `SCRATCHPAD_MIRROR=true` and `SCRATCHPAD_MIRROR_PATH` opt into
-[repository mirroring](/scratchpad/guides/import-export/) for that call.
+[repository mirroring](/guides/import-export/) for that call.
 
 ## Start each project session
 
@@ -316,7 +316,7 @@ reviewable derived knowledge.
 
 Single-project AI calls use normal project scope. Cross-project calls require
 explicit `crossProject: true` (`-F crossProject=true`); `projectIds` can restrict
-participating projects. See [Optional AI](/scratchpad/guides/ai/).
+participating projects. See [Optional AI](/guides/ai/).
 
 ## Diagnose a problem
 
@@ -343,4 +343,4 @@ participating projects. See [Optional AI](/scratchpad/guides/ai/).
 
 For direct API integrations, use the
 [implemented OpenAPI contract](https://raw.githubusercontent.com/alexcatdad/scratchpad/main/docs/openapi.json)
-and [Records & API](/scratchpad/reference/records/).
+and [Records & API](/reference/records/).

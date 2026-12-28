@@ -13,7 +13,7 @@ Retrieval combines lexical and exact semantic candidates and returns citations t
 
 ## Public GitHub profile
 
-In **Settings → Profile**, under **Public GitHub profile**, enter a public GitHub username to link its public profile. Refresh updates the snapshot; unlink removes the association. This profile label is descriptive and grants no authority. Verified [GitHub owner sign-in](/scratchpad/reference/security/) is a separate optional feature; existing presentation snapshots are never promoted into authentication. Existing passkey and independent SSH credentials remain available.
+In **Settings → Profile**, under **Public GitHub profile**, enter a public GitHub username to link its public profile. Refresh updates the snapshot; unlink removes the association. This profile label is descriptive and grants no authority. Verified [GitHub owner sign-in](/reference/security/) is a separate optional feature; existing presentation snapshots are never promoted into authentication. Existing passkey and independent SSH credentials remain available.
 
 See the [profile runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/github-profile.md) for validation and failure behavior.
 

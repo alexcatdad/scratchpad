@@ -19,7 +19,7 @@ Historical records are evidence, not automatically current policy. A past decisi
 
 ## Current status
 
-Scratchpad ships as a macOS menu bar app, released as daily CalVer versions through a Homebrew cask (see [installation](/scratchpad/guides/installation/) and [releases](/scratchpad/guides/releases/)). The app bundles the capture service with its encrypted offline queue and the `scratchpad` command agents use. Agents learn when to use it from the `scratchpad-memory` skill, and hooks for Claude Code and Codex report agent mistakes (see [agent integration](/scratchpad/guides/agents/)).
+Scratchpad ships as a macOS menu bar app, released as daily CalVer versions through a Homebrew cask (see [installation](/guides/installation/) and [releases](/guides/releases/)). The app bundles the capture service with its encrypted offline queue and the `scratchpad` command agents use. Agents learn when to use it from the `scratchpad-memory` skill, and hooks for Claude Code and Codex report agent mistakes (see [agent integration](/guides/agents/)).
 
 The server is a Go service with SQLite by default and an embedded browser dashboard: passkey and optional GitHub sign-in, signed-challenge machine access, typed captures, retrieval, native import/export and optional repository mirroring, plus optional AI processing, PostgreSQL, passage retrieval with pgvector, public GitHub profiles and generated API clients. You deploy and operate the server yourself.
 
@@ -27,7 +27,7 @@ Historical MVP acceptance in v0.1.3 used clearly labeled synthetic scenarios aga
 
 ## V1 direction
 
-See [MVP status and acceptance](/scratchpad/guides/mvp-acceptance/) for the completed scope, scenario checklist and synthetic paused-project example.
+See [MVP status and acceptance](/guides/mvp-acceptance/) for the completed scope, scenario checklist and synthetic paused-project example.
 
 - One owner per instance, with multiple devices and agent credentials.
 - A central HTTP API and browser dashboard.
@@ -37,7 +37,7 @@ See [MVP status and acceptance](/scratchpad/guides/mvp-acceptance/) for the comp
 - Self-hosted server deployment and a native macOS app.
 - English application and documentation.
 
-PostgreSQL, [optional AI and embeddings](/scratchpad/guides/ai/), source-linked suggestions/patterns and private Markdown documents were added after the MVP. Their verification is separate from the historical v0.1.3 MVP acceptance. Scratchpad remains useful with SQLite and without AI.
+PostgreSQL, [optional AI and embeddings](/guides/ai/), source-linked suggestions/patterns and private Markdown documents were added after the MVP. Their verification is separate from the historical v0.1.3 MVP acceptance. Scratchpad remains useful with SQLite and without AI.
 
 ## Source of truth
 

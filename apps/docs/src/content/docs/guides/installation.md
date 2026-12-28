@@ -32,7 +32,7 @@ or **Start** in **General**. Turn on **Start capture service at login** in
 
 Then connect your coding agents: put the `scratchpad` command on your `PATH`,
 install the hooks for Claude Code or Codex and add the `scratchpad-memory`
-skill. See [Agent integration](/scratchpad/guides/agents/).
+skill. See [Agent integration](/guides/agents/).
 
 ### Upgrades
 
@@ -60,14 +60,14 @@ brew install --cask alexcatdad/tap/scratchpad
 
 Then remove the old `scratchpad` MCP entry from each client and switch agents to
 the bundled `scratchpad` command; see
-[Agent integration](/scratchpad/guides/agents/#remove-an-old-mcp-entry).
+[Agent integration](/guides/agents/#remove-an-old-mcp-entry).
 
 ## Removed AI Tools page
 
 Earlier app versions bundled `scratchpad-mcp` and an **AI Tools** page that added
 it to `~/.claude.json` or `~/.codex/config.toml`. Both are gone, so that entry
 now points at a missing binary.
-[Remove it](/scratchpad/guides/agents/#remove-an-old-mcp-entry) and set up the
+[Remove it](/guides/agents/#remove-an-old-mcp-entry) and set up the
 command, hooks and skill instead.
 
 ## Run a server
@@ -85,7 +85,7 @@ server; new releases are not published as container images.
 
 Current server source supports GitHub-first owner setup and GitHub browser sign-in; the historical v0.3.0 image predates this capability. Configure the per-instance OAuth app using the [operator runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/github-oauth.md), then generate the same administrator setup token. Choose GitHub on the setup page and authorize your account. The token authorizes initial ownership; a GitHub username or login by itself does not. Passkey-only setup remains available. Existing owners link through authenticated Settings.
 
-After linking, your laptop and VMs can use synchronized published SSH authentication or signing keys by proving possession. Passkeys and independent manual keys remain optional alternatives. See [Security & recovery](/scratchpad/reference/security/) and [Agent integration](/scratchpad/guides/agents/).
+After linking, your laptop and VMs can use synchronized published SSH authentication or signing keys by proving possession. Passkeys and independent manual keys remain optional alternatives. See [Security & recovery](/reference/security/) and [Agent integration](/guides/agents/).
 
 ## Develop from source
 
@@ -171,7 +171,7 @@ bun run --filter @scratchpad/docs check
 bun run --filter @scratchpad/docs build
 ```
 
-Open the address printed by Astro with the `/scratchpad/` base path. Static output is `apps/docs/dist`. GitHub Pages hosts this public site, not the application or your records. A successful local build does not establish a successful Pages deployment.
+Open the address printed by Astro. The build writes static files to `apps/docs/dist`. Cloudflare serves only the public documentation. Your application and records stay on your own server.
 
 The app screenshots under `apps/docs/src/assets/screenshots/` are rendered from
 fixture data, never captured from a screen. Regenerate them on a Mac with

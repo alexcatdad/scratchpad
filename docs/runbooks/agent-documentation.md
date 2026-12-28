@@ -39,20 +39,26 @@ broken internal Markdown links. Inspect `apps/docs/dist/llms.txt` and
 `apps/docs/dist/guides/agents.md` for readable headings, absolute links, valid
 examples and the distinction between implemented capabilities and optional AI.
 
-The generated files are produced by the existing Pages workflow; no separately
+The generated files are produced by the Documentation workflow; no separately
 maintained copies are committed. Development mode does not run this post-build
 exporter. Use a built preview to inspect text exports locally.
 
 ## Publication
 
-Commit the sources, decision record and runbook. Push when publication is
-requested. Wait for the Documentation workflow to deploy the exact commit; also
-check canonical CI results. Verify successful responses from:
+On main, the Documentation workflow checks the generated site and publishes
+its artifact to the dedicated `deploy` branch through the shared
+[ci-actions workflow](https://github.com/alexcatdad/ci-actions#publish-a-tested-static-site-to-cloudflare).
+Keep this branch reserved for generated assets. Configure Cloudflare Workers
+Builds for the `scratchpad` Worker to watch only `deploy`, with previews off,
+an empty build command and `npx wrangler deploy` as the deploy command.
 
-- <https://alexcatdad.github.io/scratchpad/llms.txt>
-- <https://alexcatdad.github.io/scratchpad/llms-full.txt>
-- <https://alexcatdad.github.io/scratchpad/guides/agents.md>
-- <https://alexcatdad.github.io/scratchpad/guides/agents/>
+Confirm the source SHA in the generated commit and check the matching deployment
+in Cloudflare. Verify successful responses from:
+
+- <https://scratchpad.escu.dev/llms.txt>
+- <https://scratchpad.escu.dev/llms-full.txt>
+- <https://scratchpad.escu.dev/guides/agents.md>
+- <https://scratchpad.escu.dev/guides/agents/>
 
 Check the live index's linked Markdown documents and compare the deployed text
 with the local generated artifacts. A local build alone is not publication.

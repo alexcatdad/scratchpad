@@ -5,7 +5,7 @@ description: The verified MVP scope, acceptance scenarios, and a clearly labeled
 
 ## Current status
 
-**Historical MVP acceptance was completed in [v0.1.3](https://github.com/alexcatdad/scratchpad/releases/tag/v0.1.3).** Start with [installation](/scratchpad/guides/installation/) to run your private server and connect the app.
+**Historical MVP acceptance was completed in [v0.1.3](https://github.com/alexcatdad/scratchpad/releases/tag/v0.1.3).** Start with [installation](/guides/installation/) to run your private server and connect the app.
 
 That release included eight typed capture tools, deterministic search and filtering, project context, immutable source records, audited metadata and relationships, passkey browser authentication, SSH challenge authentication for MCP, optional repository mirroring, import/export, and SQLite backup/restore. Its native MCP packages and application image were published through GitHub Releases, Homebrew and GHCR. Agents now use the `scratchpad` command bundled in the macOS app instead of that stdio MCP client; it runs the same tool registry.
 
@@ -52,4 +52,4 @@ Imported lifecycle claims remain historical evidence until reviewed. Importing t
 - [Release publication](https://github.com/alexcatdad/scratchpad/actions/runs/36859022794) passed native verification, image publication, GitHub Release publication and Homebrew delivery.
 - [Fresh-runner release acceptance](https://github.com/alexcatdad/scratchpad/actions/runs/36859768053) passed macOS/Linux Homebrew installation, published-binary authentication and capture, both image architectures, checksums and published-image backup/restore.
 
-The [readiness ledger](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/mvp-readiness.md) records exact revisions, operational scope and optional dataset results. See [release validation](/scratchpad/guides/releases/) for signing and delivery details. Check browser sign-in and a real `scratchpad` command read in your own deployment after installation.
+The [readiness ledger](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/mvp-readiness.md) records exact revisions, operational scope and optional dataset results. See [release validation](/guides/releases/) for signing and delivery details. Check browser sign-in and a real `scratchpad` command read in your own deployment after installation.

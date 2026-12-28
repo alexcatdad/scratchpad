@@ -27,7 +27,7 @@ bun run --filter @scratchpad/docs check
 bun run --filter @scratchpad/docs build
 ```
 
-Also inspect the rendered page, its mobile navigation, and links beneath `/scratchpad/`. A static build alone cannot detect every visual or deployment problem.
+Also inspect the rendered page, its mobile navigation, and links from the site root. A static build alone cannot detect every visual or deployment problem.
 
 ## Documentation ownership
 
@@ -37,4 +37,4 @@ Do not publish private attachment paths, client examples, captured credentials, 
 
 ## Release claims
 
-Build, test, merge, publish, deploy, and operational acceptance are separate outcomes. Report exactly which were verified. Native signing/notarization, release artifacts, the Homebrew cask, server deployment, and GitHub Pages deployment each need their own evidence.
+Build, test, merge, publish, deploy, and operational acceptance are separate outcomes. Report exactly which were verified. Native signing/notarization, release artifacts, the Homebrew cask, server deployment, and Cloudflare deployment each need their own evidence.
