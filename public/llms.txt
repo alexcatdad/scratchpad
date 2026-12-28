@@ -1,0 +1,29 @@
+# Scratchpad
+
+> Private, self-hosted project memory for developers and coding agents. Capture decisions, findings, Q&A, failures, constraints and project state with immutable evidence and explicit provenance.
+
+Coding agents use the local scratchpad command, which talks to a capture service on the owner's Mac; the service connects to a central HTTP API. The server URL is not a hosted MCP endpoint. Discover the installed version's exact tool schemas with scratchpad tools. AI is optional; capture and deterministic retrieval work without it. These exports contain public product documentation only.
+
+## Start here
+
+- [Complete documentation bundle](https://scratchpad.escu.dev/llms-full.txt): All exported Markdown guides in one document, with agent integration first.
+- [OpenAPI contract](https://raw.githubusercontent.com/alexcatdad/scratchpad/main/docs/openapi.json): Implemented HTTP routes and schemas.
+
+## Guides and reference
+
+- [Agent integration](https://scratchpad.escu.dev/guides/agents.md): Connect the capture service, put the scratchpad command on your PATH, install agent hooks and the memory skill, and use project memory correctly.
+- [Connect Codex](https://scratchpad.escu.dev/guides/codex.md): Give Codex Scratchpad memory through the scratchpad command, its hooks and the companion skill.
+- [Connect ChatGPT on macOS](https://scratchpad.escu.dev/guides/chatgpt.md): Use Scratchpad from the desktop app's local chats through the scratchpad command, and understand why web chats cannot connect.
+- [Install the app](https://scratchpad.escu.dev/guides/installation.md): Install Scratchpad on a Mac with Homebrew, connect it to your server, and set up a server or a development checkout.
+- [Configuration](https://scratchpad.escu.dev/guides/configuration.md): Understand which settings belong to the server, the project, and the Mac running your agents.
+- [Records & API](https://scratchpad.escu.dev/reference/records.md): Raw payloads, provenance, retries, and concurrent edits.
+- [Security & recovery](https://scratchpad.escu.dev/reference/security.md): The single-owner authentication and recovery model.
+- [Optional AI & semantic memory](https://scratchpad.escu.dev/guides/ai.md): Configure a compatible provider, process permitted projects, review derived evidence and prepare private documents.
+- [Contributing](https://scratchpad.escu.dev/contributing.md): Make focused changes, verify them, and keep project memory useful.
+- [Import, export & mirroring](https://scratchpad.escu.dev/guides/import-export.md): Bring existing history into Scratchpad and retain control of your data.
+- [MVP status & acceptance](https://scratchpad.escu.dev/guides/mvp-acceptance.md): The verified MVP scope, acceptance scenarios, and a clearly labeled synthetic paused-project example.
+- [Optional extensions & API clients](https://scratchpad.escu.dev/guides/optional-extensions.md): Passage retrieval with PostgreSQL and pgvector, public GitHub profiles and generated HTTP clients.
+- [Optional PostgreSQL](https://scratchpad.escu.dev/guides/postgresql.md): Select PostgreSQL persistence, move knowledge through export/import and preserve operational state with database backups.
+- [Releases & installation channels](https://scratchpad.escu.dev/guides/releases.md): How Scratchpad releases are versioned, built, signed and delivered through Homebrew.
+- [Project overview](https://scratchpad.escu.dev/overview.md): What Scratchpad is for, who it serves, and its optional AI and PostgreSQL capabilities.
+- [Architecture](https://scratchpad.escu.dev/reference/architecture.md): Current Go backend, embedded dashboard and local capture boundaries.

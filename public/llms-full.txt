@@ -1,0 +1,1406 @@
+# Scratchpad
+
+> Private, self-hosted project memory for developers and coding agents. Capture decisions, findings, Q&A, failures, constraints and project state with immutable evidence and explicit provenance.
+
+Coding agents use the local scratchpad command, which talks to a capture service on the owner's Mac; the service connects to a central HTTP API. The server URL is not a hosted MCP endpoint. Discover the installed version's exact tool schemas with scratchpad tools. AI is optional; capture and deterministic retrieval work without it. These exports contain public product documentation only.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/agents.md
+
+# Agent integration
+
+Connect the capture service, put the scratchpad command on your PATH, install agent hooks and the memory skill, and use project memory correctly.
+
+Coding agents use Scratchpad through the **`scratchpad` command** that ships
+inside the app. Each call is a short process: it runs the installed version, asks
+the local capture service to do the work and exits. The capture service holds
+the server connection and signs in with your SSH key, so agents never see a URL,
+token or key. Captures and deterministic retrieval do not need an LLM provider.
+
+Setting up a Mac for an agent takes four steps:
+
+1. [Install the app](https://scratchpad.escu.dev/guides/installation.md) and
+   [connect the capture service](#connect-the-capture-service) to your server.
+2. [Put the command on your PATH](#put-the-command-on-your-path).
+3. Optionally [install agent hooks](#report-agent-mistakes-with-hooks) for
+   Claude Code or Codex.
+4. [Add the companion skill](#add-the-companion-skills) so the agent knows when
+   and how to call the command.
+
+Share the [agent documentation index](https://scratchpad.escu.dev/llms.txt) or the
+[complete Markdown bundle](https://scratchpad.escu.dev/llms-full.txt) with another agent. These
+files and Markdown copies of the guides are generated from the public
+documentation on every site build. They contain no private project memory or
+deployment credentials.
+
+## Connect the capture service
+
+In the app, open **Connection**, enter your server address, choose **Find Keys**,
+pick a key the server accepts and choose **Connect**. From a terminal, the same
+steps are one command:
+
+```sh
+/Applications/Scratchpad.app/Contents/Helpers/scratchpad connect --server https://scratchpad.example.com
+```
+
+`connect` reads public keys from your SSH agent, the 1Password agent and
+`~/.ssh/*.pub`, asks the server which it accepts, proves possession through the
+agent and saves the connection only after the proof succeeds. Pass
+`--public-key <file.pub>` to choose among several accepted keys and
+`--agent-socket <path>` for a non-default agent. The server must be an HTTPS
+origin, or HTTP on loopback. Approve or unlock the agent when it asks. The
+capture service must already be running; `connect` does not start it.
+
+Check the result:
+
+```sh
+/Applications/Scratchpad.app/Contents/Helpers/scratchpad status
+```
+
+It prints JSON with the capture service's `service` status (lifecycle,
+connection state and queue counts) and, once one is saved, its `configuration`.
+
+A key synchronized from your verified GitHub account needs no separate
+dashboard approval; each machine proves possession automatically. See
+[Security & recovery](https://scratchpad.escu.dev/reference/security.md) for outage, revocation
+and independent-key behavior.
+
+### Use an independent key
+
+For a key that is not published on GitHub, enroll it in the dashboard first.
+Open **Settings → Access & keys → Connect an SSH key**, paste the OpenSSH public key and choose
+**Create enrollment challenge**. Sign the exact displayed JSON proof **without a
+newline**, using the displayed namespace and the matching private key, then
+paste the armored SSH signature to enroll it. Private keys are never uploaded.
+Then connect with `--public-key` pointing at that key's `.pub` file.
+
+## Put the command on your PATH
+
+The app bundles the command at
+`/Applications/Scratchpad.app/Contents/Helpers/scratchpad`. The Homebrew cask
+does not link it onto your `PATH`, so either call it by that full path or add a
+symlink in a directory that is already on your `PATH`, for example:
+
+```sh
+mkdir -p ~/.local/bin
+ln -sf /Applications/Scratchpad.app/Contents/Helpers/scratchpad ~/.local/bin/scratchpad
+scratchpad --version
+```
+
+The symlink follows the app, so upgrades through Homebrew need no further step.
+The examples below assume `scratchpad` is on your `PATH`.
+
+The command **never starts the capture service**. A service started from a
+sandboxed agent shell would inherit that sandbox, so when the service is stopped
+the command says so and exits. Start it with **Start Capture Service** in the
+menu bar panel or **Start** in **General**, or turn on **Start capture service
+at login** in **General**. A service you stopped yourself stays stopped until
+you start it again.
+
+## Report agent mistakes with hooks
+
+An agent only records a failure when it notices one. Hooks close that gap: the
+agent's own harness calls `scratchpad hook` on a few events, whether or not the
+agent thought anything went wrong. Scratchpad keeps these **agent events** apart
+from memory records, so that repeated mistakes can be found later. Hooks are
+available for Claude Code and Codex.
+
+Only mistake signals are kept: failed and denied tool calls, your prompts, the
+end of each turn, interrupts, failed model requests and the start and end of a
+session. Each event carries the checkout's Git context, and a session start also
+records the paths and SHA-256 hashes of the instruction files in force, such as
+`AGENTS.md` and `CLAUDE.md`. Successful tool calls are dropped and tool output
+is never stored.
+Credential-shaped values are replaced before an event is queued. Events expire;
+they are not exported and never appear in search or context.
+
+Print the configuration for your agent:
+
+```sh
+scratchpad hooks print --agent claude-code
+scratchpad hooks print --agent codex
+```
+
+The command prints JSON and changes no file. Each hook names the full path of
+the command, so hooks work without your `PATH`.
+
+- **Claude Code:** merge the printed `hooks` object into
+  `~/.claude/settings.json`. Start a new session if a running one does not pick
+  the hooks up.
+- **Codex:** merge it into `~/.codex/hooks.json`, then run `/hooks` in Codex and
+  trust the new hooks. Codex skips a hook until you trust it, and again if its
+  definition ever changes.
+
+Every hook is the same command and prints nothing. Most run in the background;
+the end-of-session hook, and the Codex interrupt hook, run briefly in the
+foreground. If the capture service is stopped, the event is not recorded and the
+agent is not disturbed.
+
+Storage is opt-in per project and off by default. The server stores events only
+for a project whose `agentEvents` setting is `true`, and discards events for
+repositories it does not know; it never creates a project for them. Set it with
+`PATCH /api/v1/projects/{id}/settings`, sending the project's current settings
+with `"agentEvents": true` and its `expectedVersion`. The dashboard has no
+switch for it yet.
+
+Hooks do not give an agent memory. Retrieval and captures come from the agent
+calling the command, which the companion skill teaches.
+
+## Add the companion skills
+
+The [`scratchpad-memory` skill](https://github.com/alexcatdad/scratchpad/tree/main/skills/scratchpad-memory)
+teaches agents when to retrieve memory, which capture tool to choose, how to
+preserve provenance, and how to handle retries and repository files. It drives
+the `scratchpad` command. It does not install or authenticate anything.
+
+From a Scratchpad source checkout, install the complete folder into your
+client's supported skill location. A user-level installation makes it available
+across repositories:
+
+```sh
+# Codex
+mkdir -p "$HOME/.agents/skills"
+cp -R -i skills/scratchpad-memory "$HOME/.agents/skills/"
+# Claude Code
+mkdir -p "$HOME/.claude/skills"
+cp -R -i skills/scratchpad-memory "$HOME/.claude/skills/"
+```
+
+Keep one active installation of each skill per client. Inspect an existing copy
+before replacing it; do not also install a second copy in the target
+repository. The source folder `skills/` is for distribution and is not
+automatically discovered. Other clients need their own skill-loading mechanism.
+
+Invoke it explicitly with `$scratchpad-memory` in Codex or `/scratchpad-memory`
+in Claude Code, or let the client select it when a task needs project memory.
+For example:
+
+- “Use $scratchpad-memory to resume this project and identify relevant constraints.”
+- “Why did we choose this approach, and has that decision been replaced?”
+- “Record the agreed decision and the reason we rejected the alternative.”
+
+The [`scratchpad-connect` skill](https://github.com/alexcatdad/scratchpad/tree/main/skills/scratchpad-connect)
+handles first-time connection and authentication troubleshooting with existing
+Git and SSH tooling. It finds a usable public key, connects the capture service
+and verifies a real authenticated read in the intended project. It does not
+publish keys, copy private material or change server identity. Installing a
+binary or listing tools does not prove access.
+
+## Remove an old MCP entry
+
+Earlier versions of the app bundled a `scratchpad-mcp` server and an **AI Tools**
+page that registered it with Claude Code and Codex. The app no longer ships that
+server, so an existing `scratchpad` MCP entry points at a binary that no longer
+exists. Remove it:
+
+```sh
+claude mcp remove scratchpad
+codex mcp remove scratchpad
+```
+
+For other clients, remove the `scratchpad` entry from the client's MCP
+configuration. Then set up the command, hooks and skill as above.
+
+## Run tools
+
+Every tool is a subcommand. Dashes and underscores are interchangeable, so
+`record_decision` is `scratchpad record-decision`.
+
+```sh
+scratchpad tools                          # list the tools
+scratchpad tools record-decision          # one tool's input schema
+scratchpad get-project-context -F version=2
+scratchpad search-memory -f query="release signing"
+scratchpad record-finding --input finding.json   # or --input - for stdin
+scratchpad status                         # local capture service status
+scratchpad --version
+```
+
+- `-f key=value` sets a string field. `-F key=value` sets a JSON field
+  (numbers, booleans, arrays, objects) and falls back to plain text when the
+  value is not JSON.
+- `--input FILE` reads a JSON object of fields from a file, or from stdin with
+  `--input -`. Use it for long or structured captures, so shell quoting cannot
+  mangle them. Flags after `--input` add to or override its fields.
+- Output is the tool's JSON result; `--text` prints the tool's text content
+  instead. A non-zero exit status means the call failed, with the reason on
+  stderr.
+- The project resolves from the current directory. Run commands from the active
+  checkout, or pass `-f workingDirectory=/absolute/path` or a confirmed
+  `-f projectId=…`.
+
+`SCRATCHPAD_SERVICE_SOCKET` selects a different capture service socket for
+isolated tests. `SCRATCHPAD_MIRROR=true` and `SCRATCHPAD_MIRROR_PATH` opt into
+[repository mirroring](https://scratchpad.escu.dev/guides/import-export.md) for that call.
+
+## Start each project session
+
+Run `get-project-context` from the checkout, or name it explicitly:
+
+```sh
+scratchpad get-project-context -F version=2 -f workingDirectory="$PWD"
+```
+
+`version: 2` returns compact context; `limit`, `maxChars` and `previewChars`
+require it. Inspect the resolved project and returned context before capturing.
+Git remotes provide durable identity; worktrees share a project and retain
+branch and commit provenance.
+
+For a non-Git project or ambiguous remotes, use an explicit known `projectId`.
+If project identity is missing or ambiguous, ask the owner to identify the
+project, then use `resolve-project` with the confirmed name. Do not silently
+choose another project. An empty context can be a valid new project.
+
+Search relevant records, inspect their source evidence and decision history, and
+follow corrections or replacement relationships before treating historical
+conclusions as current policy. Record explicit owner decisions as `explicit`,
+direct observations as `observed`, and interpretations as `inferred`. Keep
+suggestions distinguishable from accepted decisions.
+
+## Capabilities
+
+`scratchpad tools` on the installed version is authoritative for the exact
+tools and input schemas. The names below describe the current implementation.
+
+| Purpose     | Tools                                                       | Behavior                                                                                 |
+| ----------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Capture     | `record_decision`, `record_adr`, `record_business_decision` | Persist a decision, rationale and optional supporting context.                           |
+| Capture     | `record_finding`, `record_qa`, `record_failure`             | Persist an observation, question/answer, or failure and lesson.                          |
+| Capture     | `record_constraint`, `record_project_state`                 | Persist a constraint or project state transition.                                        |
+| Retrieve    | `get_project_context`, `search_memory`, `get_record`        | Resume a project, search its memory and inspect original records.                        |
+| Trace       | `get_decision_history`, `find_related`                      | Examine history and stored relationships; relationships are not inferred by these tools. |
+| Resolve     | `resolve_project`                                           | Resolve a project using owner-confirmed identity.                                        |
+| Receipts    | `get_capture_receipt`                                       | Check whether a capture saved on this Mac has reached the server.                        |
+| Optional AI | `semantic_search`, `get_suggestions`, `retrieve_evidence`   | Retrieve embedding matches, source-linked derived knowledge or cited evidence.           |
+| Optional AI | `process_memory`, `get_ai_jobs`, `generate_document`        | Queue processing, inspect status, or generate a private document.                        |
+
+## Capture a decision
+
+After the owner has actually made a decision, write its fields to a file:
+
+```json
+{
+  "requestId": "a-unique-id-for-this-capture",
+  "title": "Keep generated reports private",
+  "authority": "explicit",
+  "confidence": "high",
+  "decision": "Generated reports remain private to the project owner.",
+  "rationale": "The owner explicitly chose this access boundary."
+}
+```
+
+Then capture it from the checkout:
+
+```sh
+scratchpad record-decision --input decision.json
+```
+
+All capture tools accept `requestId`, `title`, `authority`, `confidence` and
+their type-specific fields. Supported authority values are `explicit`,
+`observed`, `inferred`, `derived` and `suggested`; confidence values are `high`,
+`medium`, `low` and `unknown`. Read `scratchpad tools <tool>` for optional
+fields. The server generates readable content from the original typed payload,
+so no duplicate prose field is needed.
+
+The capture service acknowledges a capture once it is durably saved on this Mac
+and returns a receipt. It syncs to the server in the background; a pending
+receipt has no central record ID yet. Original captures are immutable; curated
+metadata and derived knowledge have separate revision and audit history.
+
+For a retry, reuse **the same request ID and input**. A changed capture using
+the same ID conflicts; a separate intentional capture needs a fresh ID. If
+optional repository mirroring fails after central persistence, keep the
+returned record ID and report the mirror failure. Do not create a new capture
+just to repair a mirror.
+
+## Optional AI
+
+AI requires server configuration, an available provider and project
+participation. Agents never need the provider's API key. `process-memory` queues
+`analyze` or `embed`; `generate-document` supports `handoff`, `architecture`,
+`decisions`, `client_history` and `adr`. Poll `get-ai-jobs`, then inspect the
+resulting artifacts and their source records. Generated suggestions remain
+reviewable derived knowledge.
+
+Single-project AI calls use normal project scope. Cross-project calls require
+explicit `crossProject: true` (`-F crossProject=true`); `projectIds` can restrict
+participating projects. See [Optional AI](https://scratchpad.escu.dev/guides/ai.md).
+
+## Diagnose a problem
+
+- “The Scratchpad capture service is not running”: choose **Start Capture
+  Service** in the Scratchpad menu bar panel, then retry. The command will not
+  start it for you.
+- `command not found`: call the full path in the app bundle, or add the symlink
+  above.
+- Authentication or connection failures: run `scratchpad status` and check the
+  connection state, then open **Connection** in the app or rerun
+  `scratchpad connect`. Check local enrollment or GitHub key eligibility, key
+  availability and the server origin.
+- `connect` reports that the server accepted none of the keys: link GitHub in
+  the dashboard and wait for key sync, or
+  [enroll an independent key](#use-an-independent-key).
+- Wrong or missing project: pass an explicit absolute `workingDirectory` or a
+  confirmed `projectId`.
+- A tool is missing: compare `scratchpad --version` with the latest release and
+  upgrade with `brew upgrade --cask scratchpad`.
+- The agent still lists Scratchpad MCP tools that fail to start:
+  [remove the old MCP entry](#remove-an-old-mcp-entry).
+- AI unavailable: inspect project participation, provider configuration and
+  persisted job errors. Capture and retrieval keep working without AI.
+
+For direct API integrations, use the
+[implemented OpenAPI contract](https://raw.githubusercontent.com/alexcatdad/scratchpad/main/docs/openapi.json)
+and [Records & API](https://scratchpad.escu.dev/reference/records.md).
+
+---
+
+Source: https://scratchpad.escu.dev/guides/codex.md
+
+# Connect Codex
+
+Give Codex Scratchpad memory through the scratchpad command, its hooks and the companion skill.
+
+Codex uses Scratchpad through the `scratchpad` command: Codex already has a
+shell, and each call runs the installed version. The command goes through the
+capture service on your Mac, which holds the server connection and your SSH
+signer, so the server can live on another machine while Git discovery and
+signing stay local.
+
+## Before you connect
+
+1. [Install the app](https://scratchpad.escu.dev/guides/installation.md) and
+   [connect the capture service](https://scratchpad.escu.dev/guides/agents.md#connect-the-capture-service)
+   to your server.
+2. Check the capture service from a terminal:
+
+   ```sh
+   /Applications/Scratchpad.app/Contents/Helpers/scratchpad status
+   ```
+
+3. Confirm this computer can reach your server. A private server may require
+   your VPN or tailnet connection.
+
+## Set up the command, hooks and skill
+
+Make the command available on your `PATH`, as described in
+[Agent integration](https://scratchpad.escu.dev/guides/agents.md#put-the-command-on-your-path), or
+tell Codex its full path.
+
+To record failed tool calls and other mistake signals automatically, print the
+Codex hook configuration:
+
+```sh
+scratchpad hooks print --agent codex
+```
+
+Merge it into `~/.codex/hooks.json`, then run `/hooks` in Codex and trust the
+new hooks. Events are stored only for projects whose `agentEvents` setting is
+on; see [hooks](https://scratchpad.escu.dev/guides/agents.md#report-agent-mistakes-with-hooks).
+
+Then install the
+[`scratchpad-memory` skill](https://scratchpad.escu.dev/guides/agents.md#add-the-companion-skills)
+so Codex knows when and how to use the command. From a Scratchpad source
+checkout:
+
+```sh
+mkdir -p "$HOME/.agents/skills"
+cp -R -i skills/scratchpad-memory "$HOME/.agents/skills/"
+```
+
+The command never starts the capture service. A service started from Codex's
+sandboxed shell would inherit the sandbox, so if the service is stopped Codex
+sees an error asking you to start it. Choose **Start Capture Service** in the
+Scratchpad menu bar panel and ask Codex to retry.
+
+The command talks to the capture service over a private socket in `/tmp`. If
+Codex's sandbox blocks it, allow that call or run it outside the sandbox.
+
+If you registered Scratchpad as an MCP server with an earlier version of the
+app, [remove that entry](https://scratchpad.escu.dev/guides/agents.md#remove-an-old-mcp-entry):
+`codex mcp remove scratchpad`.
+
+## Check the first read
+
+Open Codex in a Git checkout and ask:
+
+> Use Scratchpad to get the project context for this checkout and show the resolved project before making any captures.
+
+A successful call confirms the capture service, server reachability,
+authentication and project selection together. An empty project's context is a
+valid response. Once the resolved project is correct, you can ask Codex to
+record decisions, findings or questions.
+
+The command resolves the project from the directory it runs in. Pass
+`workingDirectory` or an explicit `projectId` when Codex runs it elsewhere.
+
+## Troubleshooting
+
+| Symptom                              | Check                                                                                                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| “The capture service is not running” | Start it from the Scratchpad menu bar panel, then retry. The command does not start a service you stopped yourself.                                                    |
+| `scratchpad: command not found`      | Use the full path in the app bundle, or add the symlink from [Agent integration](https://scratchpad.escu.dev/guides/agents.md#put-the-command-on-your-path).                                        |
+| Signing or authentication fails      | Run `scratchpad status` and open **Connection** in the app. Confirm the key is enrolled or eligible from your GitHub key set and the matching private key is unlocked. |
+| Cannot reach the server              | Check the server address, HTTPS certificate, server availability and VPN or tailnet access from this computer.                                                         |
+| Project discovery fails              | Run from the checkout, or supply its absolute `workingDirectory`, or an explicit project identity for non-Git work.                                                    |
+| Hooks do not run                     | Run `/hooks` in Codex and trust them again; Codex skips a hook that is untrusted or whose definition changed.                                                          |
+| Scratchpad MCP tools fail to start   | Remove the old entry with `codex mcp remove scratchpad`; the app no longer ships an MCP server.                                                                        |
+
+Configuration on your Mac does not install the app or provide signing
+credentials inside a Codex cloud container. Scratchpad works only where the app
+and its capture service run.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/chatgpt.md
+
+# Connect ChatGPT on macOS
+
+Use Scratchpad from the desktop app's local chats through the scratchpad command, and understand why web chats cannot connect.
+
+The ChatGPT desktop app's local Work/Codex chats can run shell commands on your Mac. They use Scratchpad the same way as other coding agents: through the [`scratchpad` command](https://scratchpad.escu.dev/guides/agents.md), which hands reads and captures to the Scratchpad capture service. The capture service talks to your server with your SSH key.
+
+## Set up a local chat
+
+1. [Install the app](https://scratchpad.escu.dev/guides/installation.md) and [connect the capture service](https://scratchpad.escu.dev/guides/agents.md#connect-the-capture-service) to your server.
+2. [Put the command on your PATH](https://scratchpad.escu.dev/guides/agents.md#put-the-command-on-your-path), or tell the chat its full path, `/Applications/Scratchpad.app/Contents/Helpers/scratchpad`.
+3. Install the [`scratchpad-memory` skill](https://scratchpad.escu.dev/guides/agents.md#add-the-companion-skills) where your local chats load skills, so the chat knows when and how to use the command.
+
+If you added Scratchpad under **Settings → MCP servers** with an earlier version of the app, remove that entry: the app no longer ships the `scratchpad-mcp` server it pointed at. See [Remove an old MCP entry](https://scratchpad.escu.dev/guides/agents.md#remove-an-old-mcp-entry).
+
+## Try a read
+
+Use a local chat that has access to your checkout, then ask:
+
+> Use Scratchpad to retrieve context for the repository at /absolute/path/to/my-project. Pass that path as workingDirectory and tell me which project was resolved.
+
+The command performs Git discovery on your Mac. For a project without a local Git checkout, supply its Scratchpad `projectId` instead. Confirm the resolved project before requesting a capture. See [Codex troubleshooting](https://scratchpad.escu.dev/guides/codex.md#troubleshooting) for capture service, signing and networking problems.
+
+## ChatGPT web and hosted chats
+
+Ordinary ChatGPT web chats and hosted Work chats have no Scratchpad connection. They run on OpenAI's servers, cannot run the `scratchpad` command on your Mac and do not reach its capture service. [OpenAI documents these distinct connection paths](https://learn.chatgpt.com/docs/extend/mcp#use-mcp-backed-tools-in-chatgpt-web).
+
+Scratchpad provides a local command, an HTTPS REST API and SSH challenge authentication. It does not provide a hosted MCP endpoint or an OAuth plugin integration. The dashboard URL, REST API URL, and an invented `/mcp` suffix are not MCP server endpoints.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/installation.md
+
+# Install the app
+
+Install Scratchpad on a Mac with Homebrew, connect it to your server, and set up a server or a development checkout.
+
+## Install the macOS app
+
+The macOS app bundles the background capture service, its encrypted offline
+queue and the `scratchpad` command for coding agents. It needs a Mac with Apple silicon running macOS 13 or
+later, and a Scratchpad server you can reach. Intel and Linux app builds are not
+available.
+
+### Install and connect
+
+```sh
+brew install --cask alexcatdad/tap/scratchpad
+open -a Scratchpad
+```
+
+This fully qualified install trusts only the Scratchpad cask; whole-tap trust is
+not needed. See [Homebrew Tap Trust](https://docs.brew.sh/Tap-Trust).
+
+In the app, open **Connection**, enter your server address (for example
+`https://scratchpad.example.ts.net`), choose **Find Keys**, pick a key the
+server accepts and choose **Connect**. Keep private keys on the computer; the
+app signs with your existing SSH key or agent. From a terminal,
+`scratchpad connect --server <origin>` does the same.
+
+Start the capture service with **Start Capture Service** in the menu bar panel
+or **Start** in **General**. Turn on **Start capture service at login** in
+**General** to start it whenever you log in.
+
+Then connect your coding agents: put the `scratchpad` command on your `PATH`,
+install the hooks for Claude Code or Codex and add the `scratchpad-memory`
+skill. See [Agent integration](https://scratchpad.escu.dev/guides/agents.md).
+
+### Upgrades
+
+```sh
+brew upgrade --cask scratchpad
+```
+
+After an upgrade the capture service keeps running the previous version until it
+restarts. The menu bar panel shows **Update installed**; choose **Restart Capture
+Service** so it runs the new version. It also switches at your next login.
+Installing the app does not deploy a server or transfer another computer's
+configuration, signer or queued captures. See the
+[distribution runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/macos-app-distribution.md).
+
+## Retired standalone MCP formula
+
+The `alexcatdad/tap/scratchpad-mcp` formula is deprecated and receives no further
+releases. It installed only the v0.3.0 MCP binary, without the capture service
+the current tools need. Move to the app:
+
+```sh
+brew uninstall alexcatdad/tap/scratchpad-mcp
+brew install --cask alexcatdad/tap/scratchpad
+```
+
+Then remove the old `scratchpad` MCP entry from each client and switch agents to
+the bundled `scratchpad` command; see
+[Agent integration](https://scratchpad.escu.dev/guides/agents.md#remove-an-old-mcp-entry).
+
+## Removed AI Tools page
+
+Earlier app versions bundled `scratchpad-mcp` and an **AI Tools** page that added
+it to `~/.claude.json` or `~/.codex/config.toml`. Both are gone, so that entry
+now points at a missing binary.
+[Remove it](https://scratchpad.escu.dev/guides/agents.md#remove-an-old-mcp-entry) and set up the
+command, hooks and skill instead.
+
+## Run a server
+
+The app talks to a Scratchpad server that you run yourself, on loopback or
+behind HTTPS on a private network. Build and run it from a source checkout with
+the steps below, or follow the
+[deployment runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/deployment.md)
+for a single-host Docker installation. Remote instances need a stable HTTPS
+origin set in `SCRATCHPAD_PUBLIC_URL` before you enroll passkeys. The published
+`ghcr.io/alexcatdad/scratchpad:v0.3.0` image is historical and predates the Go
+server; new releases are not published as container images.
+
+## Optional GitHub-first setup
+
+Current server source supports GitHub-first owner setup and GitHub browser sign-in; the historical v0.3.0 image predates this capability. Configure the per-instance OAuth app using the [operator runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/github-oauth.md), then generate the same administrator setup token. Choose GitHub on the setup page and authorize your account. The token authorizes initial ownership; a GitHub username or login by itself does not. Passkey-only setup remains available. Existing owners link through authenticated Settings.
+
+After linking, your laptop and VMs can use synchronized published SSH authentication or signing keys by proving possession. Passkeys and independent manual keys remain optional alternatives. See [Security & recovery](https://scratchpad.escu.dev/reference/security.md) and [Agent integration](https://scratchpad.escu.dev/guides/agents.md).
+
+## Develop from source
+
+Use bun **1.4.5**, Git, OpenSSH `ssh-keygen` and Go **1.27.3**. The source backend and MCP are Go; the React dashboard is built to static files that the Go server embeds, so bun is needed to build and test, not to run. Docker Compose is an alternative for running the server.
+
+Clone [the repository](https://github.com/alexcatdad/scratchpad) and run these commands from its root:
+
+```sh
+bun install --frozen-lockfile
+export SCRATCHPAD_PUBLIC_URL=http://localhost:3000
+export SCRATCHPAD_DATABASE_PATH="$PWD/data/scratchpad.sqlite"
+bun run dev
+```
+
+`bun run dev` builds the dashboard, builds the Go server with it embedded and starts that one process on loopback port 3000. Open [localhost:3000](http://localhost:3000). Keep the terminal running. In a second terminal at the repository root, set the same configuration and generate the owner setup token:
+
+```sh
+export SCRATCHPAD_PUBLIC_URL=http://localhost:3000
+export SCRATCHPAD_DATABASE_PATH="$PWD/data/scratchpad.sqlite"
+bun run admin -- setup
+```
+
+Enter the token in the dashboard and register your first passkey. Tokens expire after 15 minutes; generating another replaces the previous token. Setup closes after owner enrollment.
+
+Use the same database path for the administrative command and the running server. An explicit absolute path avoids creating a second database when commands run from different folders.
+
+## Build the source checkout with Docker
+
+```sh
+docker compose up --build -d
+docker compose exec scratchpad scratchpad-server setup
+```
+
+The image contains only the Go server, which serves the API and the dashboard; administrative commands call `scratchpad-server` directly. The local Compose configuration serves the dashboard on port 3000 and stores SQLite in a persistent volume. Follow the [deployment runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/deployment.md) before moving beyond localhost: remote instances require HTTPS and a matching `SCRATCHPAD_PUBLIC_URL`.
+
+## Recover access
+
+A server administrator can authorize replacement-passkey registration:
+
+```sh
+bun run admin -- recover
+```
+
+For Docker:
+
+```sh
+docker compose exec scratchpad scratchpad-server recover
+```
+
+Use the dashboard recovery flow with the resulting token. Recovery preserves records and invalidates existing sessions; it does not reopen ordinary first-time setup.
+
+## Build the CLI and capture service
+
+```sh
+cd mcp
+go mod download
+go build -o ../dist/scratchpad ./cmd/scratchpad
+go build -o ../dist/scratchpad-service ./cmd/scratchpad-service
+```
+
+The CLI talks to a running `scratchpad-service` and never starts it; the app
+normally does. These are local build instructions, not a signed release
+installation.
+
+## Verify source changes
+
+From the repository root:
+
+```sh
+bun run lint
+bun run typecheck
+bun run test
+bun run build
+```
+
+Also run `bun run test:backend`, `go -C backend vet ./...`, `go -C mcp test -race ./...` and `go -C mcp vet ./...`. Existing installations must follow the [Go migration procedure](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/go-backend-migrations.md) before switching images; schema-1 rollback requires its matching pre-upgrade snapshot and retained key.
+
+## Work on the docs
+
+```sh
+bun run docs:dev
+bun run --filter @scratchpad/docs check
+bun run --filter @scratchpad/docs build
+```
+
+Open the address printed by Astro. The build writes static files to `apps/docs/dist`. Cloudflare serves only the public documentation. Your application and records stay on your own server.
+
+The app screenshots under `apps/docs/src/assets/screenshots/` are rendered from
+fixture data, never captured from a screen. Regenerate them on a Mac with
+`task screenshots` after a visible change to the menu bar panel or settings.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/configuration.md
+
+# Configuration
+
+Understand which settings belong to the server, the project, and the Mac running your agents.
+
+Configuration has three distinct owners. Server and Mac settings are separate: the server exposes an origin, while the capture service on the Mac connects to it.
+
+| Scope   | Responsibility                                                                                                       |
+| ------- | -------------------------------------------------------------------------------------------------------------------- |
+| Server  | Public URL, persistent database location, authentication state, instance policy, optional AI providers               |
+| Project | Project identity, metadata, enabled capture types, repository mirror permission, AI and cross-project participation  |
+| Mac     | Server address and SSH key for the capture service, login start, notifications, per-call repository mirroring opt-in |
+
+## Server environment
+
+| Variable                                | Default                  | Purpose                                                                                       |
+| --------------------------------------- | ------------------------ | --------------------------------------------------------------------------------------------- |
+| `SCRATCHPAD_PUBLIC_URL`                 | `http://localhost:3000`  | Browser origin and passkey relying party; HTTPS, or HTTP on a loopback host                   |
+| `SCRATCHPAD_LISTEN_ADDR`                | `127.0.0.1:3000`         | Address the server binds; the container image sets `0.0.0.0:3000`                             |
+| `SCRATCHPAD_DATABASE_PATH`              | `data/scratchpad.sqlite` | SQLite file location; use an absolute path outside the container                              |
+| `SCRATCHPAD_DATABASE_URL`               | Unset                    | Optional PostgreSQL URL; takes precedence over the SQLite path                                |
+| `SCRATCHPAD_TRUSTED_PROXIES`            | Unset                    | Comma-separated reverse-proxy addresses whose forwarded client addresses are trusted          |
+| `SCRATCHPAD_ENCRYPTION_KEY_FILE`        | Unset                    | Installation key file that encrypts stored provider secrets; keep it and back it up privately |
+| `SCRATCHPAD_GITHUB_CLIENT_ID`           | Unset                    | Optional GitHub owner sign-in, with `SCRATCHPAD_GITHUB_CLIENT_SECRET`                         |
+| `SCRATCHPAD_RAG_ENABLED`                | `false`                  | Optional passage retrieval on PostgreSQL with pgvector; `true` or `false`                     |
+| `SCRATCHPAD_AGENT_EVENT_RETENTION_DAYS` | `30`                     | Days to keep agent hook events, from 1 to 3,650                                               |
+
+Use the same values for the server and administrator commands (`scratchpad-server migrate`, `setup`, `recover` and `backup`). Changing working directories with the relative database default can create a separate database. An invalid public URL, `SCRATCHPAD_RAG_ENABLED` or retention value stops the server at startup with `CONFIG_INVALID`.
+
+`SCRATCHPAD_DASHBOARD_URL` is for dashboard development only; never set it in production.
+
+## Optional GitHub sign-in
+
+The server enables GitHub owner access when both `SCRATCHPAD_GITHUB_CLIENT_ID` and `SCRATCHPAD_GITHUB_CLIENT_SECRET` are configured. Configure the OAuth callback as the exact `SCRATCHPAD_PUBLIC_URL` origin followed by `/api/v1/auth/github/callback`. Use a dedicated OAuth app per instance and keep its secret in private operator configuration. Machines need their own SSH signing access, not these OAuth values. Without this pair, passkey-only setup and manual credentials remain available. **Settings → About** shows whether GitHub sign-in is configured.
+
+Follow the [OAuth operator runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/github-oauth.md). Servers built from the v0.3.0 release do not include this feature.
+
+## Public URL and storage
+
+Use one stable application origin. Browser passkeys bind to the configured relying party and origin; changing the URL is an authentication and migration concern, not just a cosmetic edit.
+
+SQLite is the default database. The database and all authoritative authentication state must live in persistent storage. Restarting the server or its container must preserve records, challenges, sessions, revocations, and retry state.
+
+The public documentation lives at <https://scratchpad.escu.dev/>. Connect the app to your own Scratchpad server.
+
+## The Mac
+
+The app stores the server address and the SSH key reference in the capture service's configuration. Set them in the app's **Connection** page, or from a terminal with `scratchpad connect --server <https-origin>` (add `--public-key <file.pub>` to choose a key). `scratchpad status` shows the service and the saved connection. Your SSH agent signs each challenge, and private keys never leave it; see [Security & recovery](https://scratchpad.escu.dev/reference/security.md).
+
+`scratchpad connect` looks for keys in the agent given with `--agent-socket`, the one named by `SSH_AUTH_SOCK` and the 1Password agent. The `scratchpad` command reads these Scratchpad environment variables:
+
+| Variable                    | Purpose                                                                     |
+| --------------------------- | --------------------------------------------------------------------------- |
+| `SCRATCHPAD_MIRROR`         | `true` opts this call into repository mirroring                             |
+| `SCRATCHPAD_MIRROR_PATH`    | Mirror file within the repository; defaults to `scratchpad/decisions.jsonl` |
+| `SCRATCHPAD_SERVICE_SOCKET` | A different capture service socket, for isolated tests                      |
+
+## Project context
+
+The `scratchpad` command normally discovers the project from its current directory. A project-scoped tool can supply an optional `workingDirectory` for that call. This does not mutate shared state for other calls.
+
+The server receives resolved identity and Git provenance; a local directory path is not an instruction for the server to read that directory.
+
+## Optional features
+
+Repository mirroring requires permission in both project settings and the per-call opt-in on the Mac. Enabling either alone is insufficient.
+
+AI and embeddings are optional. Provider configuration must not become a requirement for capturing or retrieving records. Cross-project automated analysis needs its own explicit policy; it should not silently broaden data exposure.
+
+## Change project settings in the dashboard
+
+Open **Projects → Project settings** to choose enabled capture types, allow repository mirroring, select the record types to mirror, and set AI and cross-project analysis participation. **Edit project** changes display information and classification. These are versioned updates; a stale edit returns a conflict instead of overwriting a newer change.
+
+Disabling a capture type prevents new captures of that type; it does not erase historical records. A successful retry still refers to the original capture. Mirror permission is checked against current project settings, so a local opt-in cannot bypass an owner restriction.
+
+Enable global AI and project AI participation separately before analysis. See [optional AI](https://scratchpad.escu.dev/guides/ai.md) for provider, schedule, threshold and analysis settings, and [PostgreSQL](https://scratchpad.escu.dev/guides/postgresql.md) for server database selection.
+
+Agent hook events are stored only for projects whose `agentEvents` setting is `true`. The dashboard has no switch for it yet; see [agent integration](https://scratchpad.escu.dev/guides/agents.md).
+
+## Defaults for future projects
+
+Open **Settings → Project defaults** to choose enabled capture types, mirror permission/types, AI permission and cross-project participation for future personal/internal projects. Saving defaults does not rewrite existing project settings. External projects start with mirroring, AI and cross-project analysis disabled even when normal-project defaults permit them. The versioned API rejects stale edits.
+
+---
+
+Source: https://scratchpad.escu.dev/reference/records.md
+
+# Records & API
+
+Raw payloads, provenance, retries, and concurrent edits.
+
+A capture belongs to an explicit resolved project. Its original typed payload is immutable. Readable content is generated from that payload; the caller does not need to submit the same information a second time.
+
+## Small schemas that can evolve
+
+Keep required fields minimal and add optional structure as actual usage warrants. A new renderer or schema version must not rewrite an old capture to pretend it always followed the newer format. Imported source content and unknown legacy fields must be preserved.
+
+The server assigns record identity, receipt time, and verified credential attribution. Descriptive author and source fields remain distinguishable from those server-owned facts.
+
+## Retries
+
+- Same request identity and same capture: return the existing record.
+- Same request identity with different content: return a conflict.
+- Different request identities with identical text: preserve two intentional captures.
+
+Retry identity is persistent and scoped to the authenticated credential. Comparison includes the resolved project and normalized capture payload, but excludes rediscovered Git context; the original capture retains its original Git provenance. A server restart must not turn a harmless retry into a duplicate.
+
+## Concurrent changes
+
+Raw records are immutable. An edit to mutable knowledge must include a revision precondition. If another edit has already changed that revision, return a conflict rather than overwriting it. The initial design requires no automatic merge.
+
+## HTTP surface
+
+The implementation exposes, under `/api/v1`, SSH challenge verification for machines (`/auth/mcp/challenge` and `/auth/mcp/verify`), passkey and optional GitHub sign-in, credential enrollment and revocation, project resolution, listing, settings and context, record creation and retrieval, search, curation, relationships and evidence, native import/export, owner profile, agent events, and optional AI jobs, suggestions, semantic search and passage retrieval. `/health` and `/ready` sit outside `/api/v1`.
+
+Use the implementation and tests to verify exact request and response formats. The [API baseline](https://github.com/alexcatdad/scratchpad/blob/main/docs/api.md) describes the larger contract; it is not a claim that every listed endpoint is already live.
+
+## Inspect a record in the dashboard
+
+Open a record to view its original typed payload, authority, confidence, and capture provenance. Git context, occurrence time, capture time, and recorded actor remain distinguishable. Imported records expose their preserved original entry.
+
+**Decision chain and relationships** shows links to other records and lets you navigate them. Replacement and partial-replacement relationships express different historical meanings; a partial replacement does not discard every earlier constraint. Proposed and accepted relationship states remain visible.
+
+Curated title, tags, summary, and archive status are editable metadata. Revision history and audit events record changes separately from original evidence. Evidence links retain their source references; they do not turn a past conclusion into current policy automatically.
+
+## Machine-readable API
+
+The [OpenAPI 3.1 document](https://raw.githubusercontent.com/alexcatdad/scratchpad/main/docs/openapi.json) describes actual implemented routes, cookie/bearer authentication, request schemas and stable error envelopes. See [API implementation extensions](https://github.com/alexcatdad/scratchpad/blob/main/docs/api.md#66-remaining-product-implementation-extensions) for optional AI and PostgreSQL behavior. Generated clients are optional; the HTTP contract remains the boundary between the local capture service and the Go backend.
+
+---
+
+Source: https://scratchpad.escu.dev/reference/security.md
+
+# Security & recovery
+
+The single-owner authentication and recovery model.
+
+Scratchpad is one owner per instance, with multiple browser and machine credentials.
+Passkeys and SSH challenge authentication remain available without GitHub. The
+server adds optional GitHub owner sign-in and synchronized machine keys; servers
+built from the v0.3.0 release predate this addition. An independent security
+review has not been performed.
+
+## First owner and sign-in
+
+`scratchpad-server setup` on the server (`bun run admin -- setup` in a source
+checkout) creates a 15-minute, single-use setup token.
+The owner supplies it at the configured origin and chooses a first passkey or,
+when the operator configures OAuth, GitHub sign-in. Initial setup closes after
+ownership is established. GitHub authentication binds the stable GitHub account
+ID; a username change preserves identity. Another GitHub user cannot sign into
+an already bound instance. An old descriptive GitHub profile is not verified
+ownership and is never promoted automatically.
+
+The operator configures one OAuth app per instance; see the
+[OAuth runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/github-oauth.md).
+Client machines share that server configuration. Passkeys remain optional with
+GitHub-first setup. The server checks relying party, origin, challenge and
+registration/authentication responses for independent passkey access with
+`go-webauthn`.
+
+## Machine access and synchronization
+
+A verified GitHub binding makes published SSH authentication and SSH signing keys
+eligible automatically. Each machine must prove possession through Scratchpad's
+signed challenge. GPG keys are unsupported. Manual dashboard enrollment remains
+available for independent local SSH credentials, including unpublished keys.
+Private material stays on the local machine or signing device.
+
+The server synchronizes every five minutes. A successful synchronization requires
+the complete key set from both categories, including all pages. Failed endpoints,
+failed pages or malformed responses preserve the previous set and last-success
+time. The dashboard shows binding, freshness, errors and key block state.
+
+Cached GitHub-managed keys may authenticate and renew sessions for up to 24 hours
+since the last successful synchronization. After that deadline, GitHub-managed
+machine access is denied until synchronization succeeds. Authorization checks
+freshness on each request, even for an otherwise valid token. Restart does not
+extend the deadline. During an outage, a removed or compromised key may retain
+cached eligibility until the deadline unless blocked locally: this bounded
+revocation delay is the accepted availability tradeoff.
+
+Detected key removal denies further requests and invalidates associated sessions.
+A local block takes effect immediately and persists across synchronization and
+GitHub removal/re-addition until explicitly unblocked locally. Removing a key
+from GitHub therefore takes effect after the next successful synchronization;
+block it locally for immediate action. Independent manual keys remain locally
+managed and unaffected by GitHub cache expiry.
+
+Random challenges are short-lived and single-use. Machine sessions last up to 24
+hours with no refresh-token system and stay in the capture service's memory; the
+`scratchpad` command never sees them. Restarting the capture service requires
+proof again. The server persists session validity and revocation.
+
+## Outages and independent access
+
+A valid browser session continues locally during a GitHub outage. An expired
+GitHub browser session needs GitHub to return, or an independent passkey. Machines
+can renew sessions against eligible cached keys within the 24-hour freshness
+limit. Network access to the Scratchpad server is still required from every device.
+
+## Linking, replacing and disconnecting
+
+Existing owners link GitHub in **Settings → Access & keys**. Replacement requires
+fresh authentication through an existing credential; disconnecting requires fresh
+independent local authentication. Sign in again immediately before these actions:
+freshness is at most five minutes from an actual authentication proof, rather
+than session renewal. Administrator recovery is available if access is lost or no
+independent credential remains.
+
+Replacement and unlinking invalidate GitHub-derived sessions and key permissions,
+preserve project data and independent local credentials, and produce audit events.
+Synchronized keys are never silently converted into independent local credentials.
+Descriptive profile linkage remains a separate presentation setting.
+
+## Recovery
+
+Server administrative access is the recovery authority. `scratchpad-server recover`
+authorizes the separate audited recovery flow. Register a replacement passkey for
+independent access or replace the GitHub binding through authorized recovery.
+Recovery preserves records and does not reopen ordinary first-owner setup.
+Keep an independent credential available if browser access during a GitHub outage
+matters. No email delivery is required.
+
+## Provenance and untrusted content
+
+The server supplies record IDs, receipt timestamps and authenticated credential
+attribution. Caller-authored actor descriptions are context, not verified identity.
+Captured text, imported logs and AI output are evidence to inspect; retrieval does
+not authorize executing instructions in that content.
+
+## Secrets in captures
+
+Captures are immutable, so the local capture service checks each one before
+storing it. Values that look like credentials are replaced with a
+`secret://redacted/<kind>` reference: known token and key formats, private key
+blocks, credentials inside URLs, values assigned to fields named like a
+password or token, and long random values. The receipt reports which kinds were
+replaced and how many, never the value.
+
+This lowers the risk of recording a secret. It does not remove it. A secret with
+no recognizable shape, such as a short password in a sentence, is not detected,
+and source code is not treated as secret. Keep recording references such as
+`secret://provider/main` instead of values.
+
+## Persistence and backups
+
+Records, account bindings, synchronization freshness, blocks, sessions, revocations,
+audit history and retry identity belong to durable server state. A restart must
+not resurrect revoked authority or reset cache age. Knowledge exports omit
+credentials, sessions and OAuth secrets. Full operational backups preserve
+administrative state and need private storage and a tested disposable restore.
+Local checks, canonical CI, releases and live deployment acceptance remain
+separate outcomes.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/ai.md
+
+# Optional AI & semantic memory
+
+Configure a compatible provider, process permitted projects, review derived evidence and prepare private documents.
+
+AI and semantic memory are optional. Capture, exact search and project history continue to work without a model.
+
+## Connect a provider
+
+In the dashboard, open **Settings → AI provider**. Under **Optional AI**, configure the OpenAI-compatible base URL, LLM model, embedding model and embedding dimensions. Set **Separate embeddings endpoint** only when embeddings are served elsewhere; the provider API key is sent only to the base URL, never to that endpoint. Select **Enable AI processing**, choose **Save AI settings**, then use **Test saved provider**. The test sends only synthetic text for completion and embeddings.
+
+For the selected local LM Studio setup:
+
+| Setting                           | Value                                 |
+| --------------------------------- | ------------------------------------- |
+| Provider from Docker on this Mac  | `http://host.docker.internal:1234/v1` |
+| Provider from a native Mac server | `http://localhost:1234/v1`            |
+| LLM model                         | `qwen/qwen3.8-27b`                    |
+| Embedding model                   | `text-embedding-qwen3-embedding-4b`   |
+| Embedding dimensions              | `2560`                                |
+
+Use the identifiers and dimensions actually returned by your provider. A downloaded or loaded model alone does not prove embedding support. Provider API keys are optional for local providers; saved keys are not displayed, included in knowledge exports or written into configuration audit snapshots. The server encrypts a saved key with its installation key file (`SCRATCHPAD_ENCRYPTION_KEY_FILE`); see [configuration](https://scratchpad.escu.dev/guides/configuration.md).
+
+Choose an analysis interval, similarity threshold and analysis types. Provider requests default to a 600-second timeout with reasoning effort **None**. The timeout is configurable from 5 to 3,600 seconds. Choose **Provider default** if your model does not support a reasoning-effort override. Set **Maximum output tokens** to bound response size (256–32,768; default 4,096). The selected Qwen 27B model generated approximately 12 tokens per second during initial local verification, but fell below 2 tokens per second under memory pressure with both models loaded. Allow enough time for your hardware rather than treating a timeout as successful processing. An interval of **0** disables scheduled processing while retaining manual requests. Automatic jobs persist across restarts; failures are visible in Insights and can be retried. An unavailable provider does not make the core server unready.
+
+## Choose participating projects
+
+In **Projects → Project settings**, enable **Allow AI processing for this project**. Enable **Include in cross-project analysis** only if the project's records may participate in that scope. External/client projects default to both off.
+
+Global AI enablement does not override those permissions. Filtering happens before provider requests and similarity scoring. Withdrawing participation also hides older derived results that relied on the excluded sources.
+
+## Analyze and search
+
+Open **Insights**, select one project or **Across participating projects**, then choose **Analyze memory** or **Build embeddings**. Background jobs show progress and failures while you keep browsing.
+
+Analysis can produce summaries, classification help, duplicates, related decisions, contradiction candidates, clusters, recurring patterns and cleanup recommendations. These are derived suggestions: inspect the source buttons, model attribution and original evidence before accepting or rejecting them. Review preserves original captures and adds audited curation; it does not silently approve a human decision, supersede history or delete a duplicate source.
+
+A response may contain useful suggestions alongside an unsupported pattern or duplicate claim. Those insufficiently supported suggestions are omitted with an audited warning shown on the job; valid suggestions remain available. Invalid source IDs, malformed output or revoked participation fail processing rather than becoming knowledge.
+
+After embeddings complete, use **Search by meaning**. Each result includes a similarity score and opens the underlying record. Model, dimension or embedding-endpoint changes require rebuilding a compatible index; exact search in Memory remains available throughout.
+
+On PostgreSQL with pgvector, the server can also index passages for cited evidence retrieval; see [optional extensions](https://scratchpad.escu.dev/guides/optional-extensions.md).
+
+## Prepare a private document
+
+Select one project in Insights and choose **Project handoff**, **Architecture summary**, **Decision report**, **Client-facing history**, or **ADR export**. Generate the document, review its linked sources, then choose **Download Markdown**.
+
+The document stays private until you decide to share it. Downloads carry an application-generated draft label, source citations, and the distinction between observations and interpretation. Reviewing a suggestion preserves its derived origin; the document does not establish that a source decision was approved or implemented. Document generation does not publish the instance or give another person access to your private memory.
+
+Source links use the instance's configured public origin and the dashboard's `/?recordId=...` location, so they open the authenticated record detail from a downloaded file. Possessing the document does not bypass instance authentication or grant access to its records.
+
+## Agent access
+
+The `scratchpad` command exposes `semantic_search`, `get_suggestions`, `retrieve_evidence`, `process_memory`, `get_ai_jobs` and `generate_document`. See [agent integration](https://scratchpad.escu.dev/guides/agents.md) for project scope and usage. Provider configuration remains server-owned; agents do not need provider keys.
+
+See the [API contract](https://github.com/alexcatdad/scratchpad/blob/main/docs/api.md#66-remaining-product-implementation-extensions) and [development acceptance runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/post-mvp-development.md) for exact interfaces and verification boundaries.
+
+The [machine-readable OpenAPI contract](https://raw.githubusercontent.com/alexcatdad/scratchpad/main/docs/openapi.json) includes provider settings, processing jobs, derived artifacts, review and semantic-search schemas. Completion providers must support structured JSON-schema responses; compatible embeddings alone do not establish completion support.
+
+---
+
+Source: https://scratchpad.escu.dev/contributing.md
+
+# Contributing
+
+Make focused changes, verify them, and keep project memory useful.
+
+Scratchpad is in active development. Start with the repository README, its runbooks, and the [architecture baseline](https://github.com/alexcatdad/scratchpad/blob/main/docs/architecture.md).
+
+## Working agreements
+
+- Keep the application and documentation in English.
+- Record important decisions, with rationale and evidence, in the project's Scratchpad memory; without access to it, state the decision in the pull request description. `decisions.jsonl` holds the historical log until it is imported; do not add new entries to it.
+- Document repeatable multi-command activities in a runbook under `docs/runbooks/`.
+- Branch from `main`, open a pull request back to `main`, and use conventional commit messages.
+- Make focused commits with meaningful validation.
+- Use maintained components and verify current stable versions before adding dependencies.
+- Preserve other contributors' work and keep concurrent changes scoped.
+
+## Verification
+
+Changes must pass the repository lint, formatting, type, test, and build checks appropriate to their language and surface. `task check` runs the full local gate: bun, Go and Swift lint, build and tests with coverage floors (`SKIP_SWIFT=1` skips Swift on Linux). `task security` runs the Go and bun vulnerability scans. Pull requests also run the `Validation` workflow on GitHub. Follow the root scripts rather than assuming that a documentation build also verifies the API, the `scratchpad` command or the app.
+
+For documentation changes, run:
+
+```sh
+bun run lint
+bun run --filter @scratchpad/docs check
+bun run --filter @scratchpad/docs build
+```
+
+Also inspect the rendered page, its mobile navigation, and links from the site root. A static build alone cannot detect every visual or deployment problem.
+
+## Documentation ownership
+
+`docs/prd.md`, `docs/architecture.md`, and `docs/api.md` hold the detailed planning baseline. `apps/docs/src/content/docs` holds the public, reader-facing guides.
+
+Do not publish private attachment paths, client examples, captured credentials, or historical source data when translating planning notes into public documentation. Clearly label planned capabilities and update instructions alongside working implementation.
+
+## Release claims
+
+Build, test, merge, publish, deploy, and operational acceptance are separate outcomes. Report exactly which were verified. Native signing/notarization, release artifacts, the Homebrew cask, server deployment, and Cloudflare deployment each need their own evidence.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/import-export.md
+
+# Import, export & mirroring
+
+Bring existing history into Scratchpad and retain control of your data.
+
+Scratchpad includes native export/import, legacy JSONL import through the dashboard and API, and optional repository mirroring from the Mac. Native exports also preserve owner presentation and derived/curated artifacts with their source references.
+
+## Import existing logs
+
+In **Settings → Import & export**, under **Import a decision log**, choose the destination project, select a JSONL file, and review the imported/skipped counts and **Import notes**. Array-valued legacy decisions, original IDs, and source objects are retained; unsupported or incomplete historical fields produce diagnostics rather than invented authority.
+
+Missing historical authority remains unknown. Explicit source relationships enter as suggestions; free-form supersession claims are preserved for review. Importing a past decision does not automatically make it current policy.
+
+The API form accepts `POST /api/v1/import` with `format: "jsonl"`, a resolved `projectId`, and a `jsonl` string. Each original source object is preserved; historical authority remains explicitly unverified. The result reports imported/skipped counts and per-line diagnostics for invalid entries.
+
+Original history should remain distinguishable from new captures and later derived interpretation. Migration must not falsely imply that imported descriptive authors were authenticated Scratchpad credentials.
+
+## Export and recovery
+
+In the authenticated dashboard, open **Settings → Import & export** and choose **Download export** to save native JSON. **Import Scratchpad export** accepts that file. Native imports run transactionally: identical stable IDs are skipped, conflicting existing IDs abort the import.
+
+Exports retain knowledge and audit history, but exclude credentials, challenges, sessions, and setup tokens. They are not full operational backups. Use the administrator online backup command for complete operational state, and test restoration separately.
+
+Native import requests support up to 64 MiB of HTTP JSON; legacy JSONL text is limited to 32 MiB. For larger operational restores, use the SQLite backup path rather than treating browser export/import as an unlimited archive mechanism.
+
+## Optional repository mirrors
+
+The central API remains authoritative. Mirroring is enabled only when both server-owned project settings and the capture's local opt-in permit it. Opt in per call by running the `scratchpad` command with `SCRATCHPAD_MIRROR=true`; `SCRATCHPAD_MIRROR_PATH` selects the file within the repository (default `scratchpad/decisions.jsonl`).
+
+The default eligible types are decisions, ADRs, and business decisions. The flow is:
+
+1. The capture service saves the capture with its checkout and opt-in.
+2. It persists the capture centrally.
+3. It appends the eligible capture to that checkout's JSONL mirror.
+4. It reports the central identity and mirror outcome for the original capture.
+
+If the append fails, the result must clearly say the record was saved centrally and the mirror failed. Retrying must duplicate neither the central record nor the local line.
+
+Mirroring covers captures made through the `scratchpad` command on that Mac. It is not automatic browser-to-repository synchronization. Scratchpad never automatically commits or pushes the mirrored file.
+
+## Mirror recovery
+
+Mirror writes use a per-file `.lock` directory to coordinate concurrent processes. The capture service writes the mirror. After an interrupted write, stop the capture service and confirm no writer remains before removing that specific empty lock directory. Then retry the original capture. Locks do not expire automatically because a paused process may still be alive.
+
+Malformed or partial JSONL is reported rather than silently truncated. Save a copy before repairing a malformed tail. Mirror paths must remain within the repository; symlink escapes are rejected.
+
+## Back up the running instance
+
+The administrator command creates a new consistent SQLite snapshot without stopping captures:
+
+```sh
+docker compose exec scratchpad scratchpad-server backup /data/backups/snapshot.sqlite
+```
+
+Use a unique destination each time; existing files are rejected. Copy the snapshot off the instance and keep it private: it includes authentication and session state. The copy inside `/data` is on the same volume and is not protection against losing that volume.
+
+Follow the [deployment runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/deployment.md) for off-host copies, offline restore, validation, and upgrade rollback. There is no live restore command; stop all writers before replacing the database.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/mvp-acceptance.md
+
+# MVP status & acceptance
+
+The verified MVP scope, acceptance scenarios, and a clearly labeled synthetic paused-project example.
+
+## Current status
+
+**Historical MVP acceptance was completed in [v0.1.3](https://github.com/alexcatdad/scratchpad/releases/tag/v0.1.3).** Start with [installation](https://scratchpad.escu.dev/guides/installation.md) to run your private server and connect the app.
+
+That release included eight typed capture tools, deterministic search and filtering, project context, immutable source records, audited metadata and relationships, passkey browser authentication, SSH challenge authentication for MCP, optional repository mirroring, import/export, and SQLite backup/restore. Its native MCP packages and application image were published through GitHub Releases, Homebrew and GHCR. Agents now use the `scratchpad` command bundled in the macOS app instead of that stdio MCP client; it runs the same tool registry.
+
+The v0.1.3 MVP excludes AI processing, embeddings, pattern analysis and PostgreSQL. Later releases implement those optional additions; their [remaining-product acceptance ledger](https://github.com/alexcatdad/scratchpad/blob/main/docs/post-mvp-readiness.md) is separate from this historical MVP evidence. The capture and retrieval workflow works without them.
+
+## What acceptance means
+
+Acceptance exercised the actual server, browser dashboard and then-current stdio MCP client with disposable databases, credentials and repositories. Clearly labeled synthetic data supplies representative decisions and interrupted-project scenarios.
+
+USB Boop and other projects are illustrative examples, not sources of truth for Scratchpad's requirements. Their original conversations or complete history are not prerequisites for acceptance. Real-history imports are optional datasets for checking import fidelity and retrieval; they retain their source provenance and uncertainty.
+
+| Scenario                          | Verified behavior                                                                                                                |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| A — recover a technical choice    | Retrieve the original decision, rationale and supporting source without reconstructing the investigation.                        |
+| B — resume an interrupted project | Recover the paused state, reason, follow-up work and linked decisions/findings/failures/constraints, including after restore.    |
+| C — explain a stakeholder request | Retrieve the request, rationale and later related history while preserving the original source.                                  |
+| D — contractor repository         | Capture centrally with repository mirroring denied; working-tree and Git-metadata file contents remain unchanged.                |
+| E — worktrees                     | Resolve linked checkouts to one project while retaining distinct branch, commit, root and worktree provenance.                   |
+| F — non-Git project               | Return an explicit identity error, then capture successfully after explicit project resolution without inventing Git provenance. |
+| G — restart and restore           | Preserve records, credentials, browser sessions, settings, audit history and retry identities.                                   |
+
+## Synthetic paused-project example
+
+This example is invented test data for a fictional hardware project. It is not a statement about USB Boop or another real project.
+
+The [canonical JSONL fixture](https://github.com/alexcatdad/scratchpad/blob/main/tests/fixtures/synthetic-paused-project.jsonl) contains one record:
+
+<!-- prettier-ignore -->
+```jsonl
+{"id":"legacy-paused","type":"project_state","title":"Paused for hardware validation","state":"paused","reason":"Awaiting a test device","followUp":"Validate the remaining hardware behavior before resuming","date":"2026-01-15","synthetic":true,"source":{"kind":"synthetic_test_fixture","project":"Synthetic Hardware Project","description":"Invented acceptance data; not a claim about USB Boop or any real project's history."}}
+```
+
+To try it in a disposable project:
+
+1. Save the line as `synthetic-paused-project.jsonl`.
+2. In **Settings → Import & export**, under **Import a decision log**, choose the project and select the file.
+3. Open the project's context, then **Paused for hardware validation**. Inspect the state, reason, follow-up and original source.
+
+Imported lifecycle claims remain historical evidence until reviewed. Importing this example does not silently establish a real project's current state. The automated MCP workflow separately captured a synthetic current state and verified its reason and follow-up in fresh MCP processes before and after restore.
+
+## Verification evidence
+
+- [Exact-revision CI](https://github.com/alexcatdad/scratchpad/actions/runs/36864169395) passed application/documentation checks, server tests, Go race and vulnerability checks, the authenticated browser/MCP workflow, and container backup/restore.
+- [Release publication](https://github.com/alexcatdad/scratchpad/actions/runs/36859022794) passed native verification, image publication, GitHub Release publication and Homebrew delivery.
+- [Fresh-runner release acceptance](https://github.com/alexcatdad/scratchpad/actions/runs/36859768053) passed macOS/Linux Homebrew installation, published-binary authentication and capture, both image architectures, checksums and published-image backup/restore.
+
+The [readiness ledger](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/mvp-readiness.md) records exact revisions, operational scope and optional dataset results. See [release validation](https://scratchpad.escu.dev/guides/releases.md) for signing and delivery details. Check browser sign-in and a real `scratchpad` command read in your own deployment after installation.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/optional-extensions.md
+
+# Optional extensions & API clients
+
+Passage retrieval with PostgreSQL and pgvector, public GitHub profiles and generated HTTP clients.
+
+## Passage retrieval with pgvector
+
+Whole-record semantic search works on SQLite and PostgreSQL without an extension. On PostgreSQL, the server can additionally index passages of each record for cited evidence retrieval. An operator installs pgvector in the application database's schema and sets `SCRATCHPAD_RAG_ENABLED=true` in the server deployment. Scratchpad does not install the extension; without it, or on SQLite, ordinary memory keeps working.
+
+Authenticated `GET /api/v1/rag/status` reports whether the prerequisites exist (`disabled`, `postgres_required`, `pgvector_required`, `embedding_dimensions_unsupported` or `available`). Availability does not mean records are indexed. Indexing runs as durable background jobs for projects that allow AI processing; passages support up to 16,000 embedding dimensions, so the selected Qwen embedding keeps all 2,560.
+
+Retrieval combines lexical and exact semantic candidates and returns citations to the original records; this is not a claim of approximate HNSW indexing. When the provider or index is unavailable, it falls back to lexical results. Agents use it through the `retrieve_evidence` tool. Passages and vectors are rebuildable derivatives; original captures remain authoritative. Follow the [RAG runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/go-rag.md) for setup, coverage and rebuild checks.
+
+## Public GitHub profile
+
+In **Settings → Profile**, under **Public GitHub profile**, enter a public GitHub username to link its public profile. Refresh updates the snapshot; unlink removes the association. This profile label is descriptive and grants no authority. Verified [GitHub owner sign-in](https://scratchpad.escu.dev/reference/security.md) is a separate optional feature; existing presentation snapshots are never promoted into authentication. Existing passkey and independent SSH credentials remain available.
+
+See the [profile runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/github-profile.md) for validation and failure behavior.
+
+## Generated API clients
+
+TypeScript and Go clients cover the documented HTTP API, including authentication, project resolution, capture, retrieval, optional AI and public profile operations. Configure your instance origin and authenticate using its existing credential flow. Version checks and project permissions still apply on the server.
+
+The clients are generated from [OpenAPI](https://github.com/alexcatdad/scratchpad/blob/main/docs/openapi.json) into `packages/clients/`. Follow the [API client runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/api-clients.md) for installation and examples. Regenerate with `bun run sdk:generate`; `bun run sdk:check` verifies freshness and compilation, and `bun run sdk:test` exercises actual authenticated requests.
+
+v0.3.0 attached a compiled `scratchpad-api-client-0.3.0.tgz`. Current releases publish only the macOS app, so use the clients from a source checkout.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/postgresql.md
+
+# Optional PostgreSQL
+
+Select PostgreSQL persistence, move knowledge through export/import and preserve operational state with database backups.
+
+SQLite remains the simplest default. The server also supports PostgreSQL with the same authenticated capture, search, history, audit and AI interfaces. The v0.1.3 MVP packages are SQLite-only.
+
+## Select the database
+
+Set the server's `SCRATCHPAD_DATABASE_URL` to a `postgres://` or `postgresql://` connection URL for a dedicated application database. Use exactly the same configuration for administrator commands. Keep the URL/password in your deployment's secret configuration; it is not a dashboard field.
+
+With this variable unset, `SCRATCHPAD_DATABASE_PATH` selects SQLite. **Settings → Profile** and **Settings → About** show the active engine without exposing its connection URL.
+
+The application initializes an empty database. It refuses unsupported or incomplete existing schemas rather than silently modifying an unrelated database. If the application role does not own the tables, run `scratchpad-server migrate` with a migration role before starting the server with the ordinary role. PostgreSQL provides native full-text search; no separate search service or vector database is required. pgvector is needed only for optional [passage retrieval](https://scratchpad.escu.dev/guides/optional-extensions.md).
+
+The [PostgreSQL operations runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/postgres.md) provides the deployment, database setup, backup and restore procedure. If Scratchpad runs in Docker, the connection hostname must be reachable from that container; `localhost` inside it refers to the application container.
+
+## Move existing knowledge
+
+Use **Settings → Import & export** to export your knowledge, then import it into an authenticated destination instance configured for the other database engine. Projects, identities, original records, revisions, evidence, relationships, audit, owner presentation and derived/curated artifacts retain their source references.
+
+This is a knowledge migration. It does not move authentication credentials, browser and machine sessions, capture retry identities, provider keys, jobs or embeddings. Enroll the destination owner and machine SSH credentials separately, configure its optional provider, and rebuild embeddings when needed. Scratchpad does not perform transparent live migration between engines.
+
+## Back up operational state
+
+Use PostgreSQL's `pg_dump` and `pg_restore` for full operational backup/restore. The `scratchpad-server backup` command is SQLite-only and refuses a PostgreSQL deployment.
+
+Restore into a fresh database with the target application stopped, then verify readiness, browser sign-in, retrieval through the `scratchpad` command and queued work. Preserve the original database for rollback. A full database snapshot contains private records and authentication state; protect it accordingly.
+
+See [installation](https://scratchpad.escu.dev/guides/installation.md), [configuration](https://scratchpad.escu.dev/guides/configuration.md) and [optional AI](https://scratchpad.escu.dev/guides/ai.md) for the surrounding setup.
+
+---
+
+Source: https://scratchpad.escu.dev/guides/releases.md
+
+# Releases & installation channels
+
+How Scratchpad releases are versioned, built, signed and delivered through Homebrew.
+
+## What a release contains
+
+Each release is one archive, `scratchpad-<version>-darwin-arm64.zip`, holding
+`Scratchpad.app` for Apple silicon on macOS 13 or later. The app bundles
+everything a Mac needs:
+
+| Helper                                     | Purpose                                                   |
+| ------------------------------------------ | --------------------------------------------------------- |
+| `Contents/Helpers/scratchpad`              | The command coding agents use.                            |
+| `Contents/Helpers/scratchpad-service`      | The capture service and its encrypted offline queue.      |
+| `Contents/Helpers/scratchpad-keychain.app` | Keeps the offline queue's encryption key in the Keychain. |
+
+`scratchpad` and `scratchpad-service` report the release version with
+`--version`. The app shows the same version at the bottom of its menu bar panel
+and in **General**. Releases no longer include the `scratchpad-mcp` server.
+
+Versions are daily CalVer, `YYYY.MM.DD.N`, with tags `vYYYY.MM.DD.N`. Releases
+are immutable: published assets are never replaced and tags never move.
+
+## Where releases are published
+
+Releases are published on
+[GitHub](https://github.com/alexcatdad/scratchpad/releases). The
+`alexcatdad/tap/scratchpad` Homebrew cask downloads from there; see
+[installation](https://scratchpad.escu.dev/guides/installation.md). Releases up to `2026.11.07.1`
+were published on a private server that is now retired
+and are no longer downloadable. The cask keeps macOS
+quarantine in place; the app is notarized and stapled, so Gatekeeper accepts it.
+
+The deprecated `alexcatdad/tap/scratchpad-mcp` formula receives no further
+releases. Earlier `v0.x.y` and monthly `vYYYY.M.N` releases remain on GitHub as
+history. v0.3.0 also published a `ghcr.io/alexcatdad/scratchpad:v0.3.0`
+server image, which predates the Go server.
+
+## How a release is made
+
+Releases are explicit and local. The owner runs the release tasks on a Mac with
+[release-tools](https://github.com/alexcatdad/release-tools); no CI workflow
+builds, signs, publishes or updates the tap. The build signs the app and its
+helpers with a Developer ID identity, submits them to Apple for notarization and
+staples the ticket. Signing keys and notarization credentials stay in the local
+macOS Keychain.
+
+release-tools then publishes the archive with `SHA256SUMS` and a manifest, and
+updates the cask's version and checksum. A release tag does not deploy the
+server; deployment is a separate step.
+
+See the [release runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/release.md)
+for the maintainer procedure and the
+[distribution runbook](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/macos-app-distribution.md)
+for installation checks.
+
+## Upgrading
+
+```sh
+brew upgrade --cask scratchpad
+```
+
+After an upgrade the capture service keeps running the previous version until it
+restarts. The menu bar panel shows **Update installed**; choose **Restart Capture
+Service**. Restarting keeps every queued capture. Upgrade your server alongside
+the app when a release notes a server change; captures wait on your Mac while the
+server is older than the app needs.
+
+The [MVP acceptance guide](https://scratchpad.escu.dev/guides/mvp-acceptance.md) keeps the
+historical v0.1.3 acceptance checklist and a reusable synthetic example.
+
+---
+
+Source: https://scratchpad.escu.dev/overview.md
+
+# Project overview
+
+What Scratchpad is for, who it serves, and its optional AI and PostgreSQL capabilities.
+
+Scratchpad is private developer memory for one owner working across projects, machines, and coding agents. It keeps decisions, findings, questions and answers, failures, constraints, and project history together with their provenance.
+
+The useful unit is a capture. It can be short, imperfect, and worth keeping. More structure can emerge through use rather than being a prerequisite for recording anything.
+
+## Intended workflow
+
+1. An agent discovers the current project through the `scratchpad` command on the developer's Mac.
+2. It records useful context without composing the same information twice.
+3. The local capture service saves the capture on the Mac, then delivers it to the central server, which stores the original.
+4. The owner or a later agent retrieves that context and checks its evidence.
+5. New knowledge can clarify or supersede an earlier conclusion without erasing it.
+
+Historical records are evidence, not automatically current policy. A past decision can be superseded, an experiment can fail, and an AI suggestion can remain unverified.
+
+## Current status
+
+Scratchpad ships as a macOS menu bar app, released as daily CalVer versions through a Homebrew cask (see [installation](https://scratchpad.escu.dev/guides/installation.md) and [releases](https://scratchpad.escu.dev/guides/releases.md)). The app bundles the capture service with its encrypted offline queue and the `scratchpad` command agents use. Agents learn when to use it from the `scratchpad-memory` skill, and hooks for Claude Code and Codex report agent mistakes (see [agent integration](https://scratchpad.escu.dev/guides/agents.md)).
+
+The server is a Go service with SQLite by default and an embedded browser dashboard: passkey and optional GitHub sign-in, signed-challenge machine access, typed captures, retrieval, native import/export and optional repository mirroring, plus optional AI processing, PostgreSQL, passage retrieval with pgvector, public GitHub profiles and generated API clients. You deploy and operate the server yourself.
+
+Historical MVP acceptance in v0.1.3 used clearly labeled synthetic scenarios against the actual application.
+
+## V1 direction
+
+See [MVP status and acceptance](https://scratchpad.escu.dev/guides/mvp-acceptance.md) for the completed scope, scenario checklist and synthetic paused-project example.
+
+- One owner per instance, with multiple devices and agent credentials.
+- A central HTTP API and browser dashboard.
+- A local Go command and capture service with Git-aware project discovery.
+- Immutable raw captures and audited changes to curated knowledge.
+- Import/export and optional repository mirroring.
+- Self-hosted server deployment and a native macOS app.
+- English application and documentation.
+
+PostgreSQL, [optional AI and embeddings](https://scratchpad.escu.dev/guides/ai.md), source-linked suggestions/patterns and private Markdown documents were added after the MVP. Their verification is separate from the historical v0.1.3 MVP acceptance. Scratchpad remains useful with SQLite and without AI.
+
+## Source of truth
+
+The repository contains the detailed [product requirements](https://github.com/alexcatdad/scratchpad/blob/main/docs/prd.md), [architecture](https://github.com/alexcatdad/scratchpad/blob/main/docs/architecture.md), and [API baseline](https://github.com/alexcatdad/scratchpad/blob/main/docs/api.md). Public guides explain those contracts without reproducing private discovery material.
+
+---
+
+Source: https://scratchpad.escu.dev/reference/architecture.md
+
+# Architecture
+
+Current Go backend, embedded dashboard and local capture boundaries.
+
+Current source is one Go server that embeds the React/TypeScript dashboard as
+static files, and a macOS app that bundles the local capture service and the
+`scratchpad` command. Published releases and installed deployments have
+separate acceptance evidence.
+
+```text
+Coding agent -> local Go `scratchpad` command
+  -> private Go capture service / encrypted queue
+  -> HTTPS Go API -> SQLite or PostgreSQL
+       -> embedded static React dashboard
+       -> optional completion / embedding providers
+```
+
+Go owns authentication, API/business logic, persistence/migrations, project
+resolution, capture, search/context, audit, relationships, imports/exports and
+background jobs. The dashboard is a static single-page app built ahead of time
+and embedded in the Go binary, which serves it from the same origin as the API.
+No Node process runs in a deployment. The page keeps its state in the query
+string and fetches all data from the API in the browser; the server's access
+log records request paths, never query strings.
+
+The native macOS app owns collector configuration, credentials and lifecycle;
+the capture service starts from the app or its login item, never from the
+`scratchpad` command. Each command call is a short process that runs the
+installed tool registry and asks the capture service for the work. It receives
+operation results, never private keys or session tokens. Captures first enter
+encrypted durable local storage: pending receipts are local; delivered receipts
+retain central IDs. Offline reads fail explicitly. Optional repository mirrors
+follow central persistence and never commit or push automatically.
+
+Agent hooks for Claude Code and Codex call `scratchpad hook`, which keeps only
+mistake signals. The capture service redacts and queues these agent events
+separately from captures, and the server stores them only for projects that opt
+in.
+
+SQLite is the default. PostgreSQL and pgvector passage retrieval are optional.
+Core memory works without AI; background jobs and schedules are
+database-backed. Provider secrets require a separately retained installation-key
+file. Restoring encrypted settings requires that same key, without replacing
+existing credentials.
+
+| Layer   | Meaning                                | Change policy                                             |
+| ------- | -------------------------------------- | --------------------------------------------------------- |
+| Raw     | Original captured or imported evidence | Immutable                                                 |
+| Curated | Deliberately maintained interpretation | Audited edits with conflict detection                     |
+| Derived | Generated summaries or relationships   | Explicit provenance; never silently replaces raw evidence |
+
+One installation still has one owner with multiple credentials: passkeys, SSH
+proof, administrator recovery and optional GitHub owner OAuth. GitHub App identity,
+users/teams, project membership, user-bound agent credentials and permission-aware
+retrieval are **planned P1 work**, not current multi-user authorization.
+
+Scratchpad owns its container build, manifests, migrations, credential integration
+and recovery procedures. Generic platform infrastructure remains external.
+Production cutover is separately authorized after disposable restore validation;
+a main-branch merge does not establish deployed acceptance.
+
+See the [authoritative architecture](https://github.com/alexcatdad/scratchpad/blob/main/docs/architecture.md),
+[P0 acceptance](https://github.com/alexcatdad/scratchpad/blob/main/docs/runbooks/p0-consolidation.md),
+[optional AI](https://scratchpad.escu.dev/guides/ai.md) and [PostgreSQL operations](https://scratchpad.escu.dev/guides/postgresql.md).
